@@ -144,6 +144,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Android's wallpaper preview is open: look at what came of it once the player is back. */
     private var previewedWallpaper = false
 
+    /**
+     * Letters dismissed while LETTERS is open, and when each was posted. Android takes a moment to
+     * let go of them; if other mail comes in that moment, they must not flash back.
+     */
+    private val dismissed = mutableMapOf<String, Long>()
+
     init {
         val installed = apps.changes().map { apps.load() }.flowOn(Dispatchers.IO)
         viewModelScope.launch {
@@ -192,6 +198,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         // Notifications are read only while LETTERS is open, however it was opened or closed.
         viewModelScope.launch {
             _state.map { it.menu == Menu.LETTERS }.distinctUntilChanged().collectLatest { open ->
+                dismissed.clear()
                 if (open) GoldListenerService.changes.collect { showLetters(withContext(Dispatchers.IO) { GoldListenerService.letters() }) }
             }
         }
@@ -447,10 +454,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is UiEvent.DismissLetter -> letter(event.key)?.let { l ->
                 dismissLetters(listOf(l), "The letter from ${letterSender(l)} is gone.")
             }
-            UiEvent.DismissAllLetters -> {
-                val going = _state.value.shownLetters.orEmpty().filter { !it.ongoing }
-                if (going.isNotEmpty()) dismissLetters(going, if (going.size == 1) "1 letter cleared away." else "${going.size} letters cleared away.")
-            }
+            is UiEvent.DismissAllLetters -> dismissAll(event.keys)
+            UiEvent.LetterLoose -> if (_state.value.settings.haptics) buzz()
             is UiEvent.StartReply -> letter(event.key)?.let { l ->
                 sfx(Sfx.SELECT)
                 _state.update { it.copy(letterCursor = l.key, reply = Reply(l.key)) }
@@ -795,9 +800,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // ---- LETTERS (notifications) --------------------------------------------------------------
 
-    private fun showLetters(letters: List<Letter>) {
+    private fun showLetters(active: List<Letter>) {
         val s = _state.value
         if (s.menu != Menu.LETTERS) return
+        dismissed.keys.retainAll(active.map { it.key }.toSet())
+        // A newer letter under the same key is news.
+        val letters = active.filter { letter -> dismissed[letter.key]?.let { letter.postedMillis > it } ?: true }
         val keys = letters.map { it.key }.toSet()
         val replyLost = s.reply != null && s.reply.key !in keys
         _state.update {
@@ -859,6 +867,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             return
         }
         sfx(Sfx.CANCEL)
+        letters.filter { it.key in keys }.forEach { dismissed[it.key] = it.postedMillis }
         // Gone at once here; Android confirms a moment later.
         _state.update { s ->
             s.copy(
@@ -868,6 +877,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             )
         }
         say(message)
+    }
+
+    private fun dismissAll(keys: Set<String>) {
+        val listed = _state.value.letters
+        if (listed == null) {
+            // The window was closed while the letters were still on their way out.
+            GoldListenerService.dismiss(keys)
+            return
+        }
+        val going = listed.filter { !it.ongoing && it.key in keys }
+        if (going.isNotEmpty()) dismissLetters(going, if (going.size == 1) "1 letter cleared away." else "${going.size} letters cleared away.")
     }
 
     private fun sendReply() {

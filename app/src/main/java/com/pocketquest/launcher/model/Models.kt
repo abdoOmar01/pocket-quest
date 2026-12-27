@@ -390,7 +390,12 @@ sealed interface UiEvent {
     data class OpenLetter(val key: String) : UiEvent
     data class PressLetterAction(val key: String, val action: LetterAction) : UiEvent
     data class DismissLetter(val key: String) : UiEvent
-    data object DismissAllLetters : UiEvent
+
+    /** Those that were listed when the player tapped: a letter that comes meanwhile stays. */
+    data class DismissAllLetters(val keys: Set<String>) : UiEvent
+
+    /** A letter was pulled so far that letting go dismisses it. */
+    data object LetterLoose : UiEvent
     data class StartReply(val key: String) : UiEvent
     data class EditReply(val text: String) : UiEvent
     data object SendReply : UiEvent

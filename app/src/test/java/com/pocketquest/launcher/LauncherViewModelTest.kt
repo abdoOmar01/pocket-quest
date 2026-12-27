@@ -946,10 +946,38 @@ class LauncherViewModelTest {
         vm.onEvent(UiEvent.DismissLetter(keys[0]))
         assertEquals(keys.drop(1).toSet(), vm.state.value.letters!!.map { it.key }.toSet())
         assertEquals(2, mailbox!!.activeNotifications.size)
-        vm.onEvent(UiEvent.DismissAllLetters)
+        vm.onEvent(UiEvent.DismissAllLetters(keys.toSet()))
         assertEquals("2 letters cleared away.", vm.state.value.message)
         assertTrue(vm.state.value.letters!!.isEmpty())
         assertEquals(0, mailbox!!.activeNotifications.size)
+    }
+
+    @Test fun `DISMISS ALL spares a letter that came after the tap`() {
+        val (vm, keys) = openLetters("One", "Two", "Three")
+        vm.onEvent(UiEvent.DismissAllLetters(keys.take(2).toSet()))
+        assertEquals(listOf(keys[2]), vm.state.value.letters!!.map { it.key })
+        assertEquals(1, mailbox!!.activeNotifications.size)
+    }
+
+    @Test fun `DISMISS ALL still counts when the window closed first`() {
+        val (vm, keys) = openLetters("One", "Two")
+        vm.onEvent(UiEvent.Back)
+        val said = vm.state.value.message
+        vm.onEvent(UiEvent.DismissAllLetters(keys.toSet()))
+        assertEquals(0, mailbox!!.activeNotifications.size)
+        assertEquals(said, vm.state.value.message)
+    }
+
+    @Test fun `a dismissed letter doesn't flash back while Android still lists it`() {
+        val (vm, keys) = openLetters("One", "Two")
+        val slow = mailbox!!.activeNotifications.first { it.key == keys[0] }
+        vm.onEvent(UiEvent.DismissLetter(keys[0]))
+        // Other mail comes before Android lets go of the first letter.
+        shadowOf(mailbox).addActiveNotification(slow)
+        shadowOf(mailbox).addActiveNotification("com.example.mail", 9, Notification.Builder(app, "c").setContentTitle("Three").build())
+        mailbox!!.onNotificationPosted(null)
+        vm.waitFor("the new letter") { s -> s.letters!!.any { it.title == "Three" } }
+        assertFalse(vm.state.value.letters!!.any { it.key == keys[0] })
     }
 
     @Test fun `a reply is sent, comes back when that fails, and Back leaves it before the window`() {

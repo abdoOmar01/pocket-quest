@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,11 +46,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -93,6 +99,7 @@ import com.pocketquest.launcher.ui.components.BardRow
 import com.pocketquest.launcher.ui.components.LandPreview
 import com.pocketquest.launcher.ui.components.PixelBar
 import com.pocketquest.launcher.ui.components.PixelHand
+import com.pocketquest.launcher.ui.components.PixelPress
 import com.pocketquest.launcher.ui.components.PixelSwitch
 import com.pocketquest.launcher.ui.components.RetroButton
 import com.pocketquest.launcher.ui.components.ScrollPane
@@ -100,6 +107,7 @@ import com.pocketquest.launcher.ui.components.SkillIcon
 import com.pocketquest.launcher.ui.components.SpriteImage
 import com.pocketquest.launcher.ui.components.Txt
 import com.pocketquest.launcher.ui.components.blockTouches
+import com.pocketquest.launcher.ui.components.calm
 import com.pocketquest.launcher.ui.components.currentMoon
 import com.pocketquest.launcher.ui.components.inset
 import com.pocketquest.launcher.ui.components.retroClick
@@ -107,6 +115,7 @@ import com.pocketquest.launcher.ui.components.retroWindow
 import com.pocketquest.launcher.ui.theme.Arabic
 import com.pocketquest.launcher.ui.theme.Retro
 import java.text.NumberFormat
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -116,6 +125,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun MenuWindow(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier, wide: Boolean = false) {
     val menu = state.menu ?: return
+    val mail = rememberMail()
     Column(
         modifier
             .blockTouches()
@@ -123,10 +133,14 @@ fun MenuWindow(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier, w
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().then(if (menu == Menu.LETTERS) Modifier.pushUp { onEvent(UiEvent.Back) } else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             val pouchesHere = wide && menu == Menu.ITEMS
             Txt(menu.name, Retro.label(14.sp, Retro.Gold), (if (pouchesHere) Modifier else Modifier.weight(1f)).semantics { heading() })
-            if (wide && menu == Menu.LETTERS) LetterButtons(state, onEvent)
+            if (wide && menu == Menu.LETTERS) LetterButtons(state, mail, onEvent)
             if (pouchesHere) Box(Modifier.weight(1f)) { Pouches(state, onEvent) }
             RetroButton("BACK", size = 10.sp) { onEvent(UiEvent.Back) }
         }
@@ -136,7 +150,7 @@ fun MenuWindow(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier, w
             Menu.EQUIP -> EquipMenu(state, onEvent)
             Menu.STATUS -> StatusMenu(state, onEvent)
             Menu.CONFIG -> ConfigMenu(state, onEvent)
-            Menu.LETTERS -> LettersMenu(state, onEvent, buttons = !wide)
+            Menu.LETTERS -> LettersMenu(state, mail, onEvent, buttons = !wide)
         }
     }
 }
@@ -159,7 +173,7 @@ private fun ColumnScope.ItemsMenu(state: UiState, onEvent: (UiEvent) -> Unit, po
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (state.query.isEmpty()) Txt("type a name", Retro.body(22.sp, Retro.Slate.copy(alpha = 1f)))
+            if (state.query.isEmpty()) Txt("type a name", Retro.body(22.sp, Retro.Slate), Modifier.padding(start = 6.dp))
             BasicTextField(
                 value = state.query,
                 onValueChange = { onEvent(UiEvent.Query(it)) },
@@ -189,7 +203,12 @@ private fun ColumnScope.ItemsMenu(state: UiState, onEvent: (UiEvent) -> Unit, po
     if (pouches) Pouches(state, onEvent)
     val apps = state.filteredApps
     if (apps.isEmpty()) {
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+        ) {
+            if (!state.loading) SpriteImage(Sprites.bag, Modifier.size(66.dp))
             val why = when {
                 state.loading -> "Opening your bag..."
                 state.query.isBlank() && state.openPouch != null -> "Empty. Hold an item in ALL, then tap POUCH."
@@ -293,7 +312,7 @@ private fun PouchEditor(pouch: Pouch, onEvent: (UiEvent) -> Unit) {
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (pouch.name.isEmpty()) Txt("name it", Retro.body(22.sp, Retro.Slate))
+            if (pouch.name.isEmpty()) Txt("name it", Retro.body(22.sp, Retro.Slate), Modifier.padding(start = 6.dp))
             BasicTextField(
                 value = pouch.name,
                 onValueChange = { onEvent(UiEvent.RenamePouch(pouch.id, it)) },
@@ -454,31 +473,81 @@ fun ActionWindow(app: AppEntry, state: UiState, onEvent: (UiEvent) -> Unit, modi
     }
 }
 
-private fun spellSprite(spell: Spell) = when (spell) {
-    Spell.LIGHT -> Sprites.light
+private fun spellSprite(spell: Spell, lit: Boolean) = when (spell) {
+    Spell.LIGHT -> if (lit) Sprites.lightOn else Sprites.light
     Spell.ALARM -> Sprites.alarm
     Spell.SNAP -> Sprites.camera
     Spell.SCRY -> Sprites.orb
     Spell.SUMMON -> Sprites.phone
 }
 
+/** Behind each spell's picture: dark enough for its colors, light enough for its outline. */
+private fun spellColor(spell: Spell, lit: Boolean) = when (spell) {
+    Spell.LIGHT -> if (lit) Color(0xFF7A5C10) else Color(0xFF5A4410)
+    Spell.ALARM -> Color(0xFF5A1820)
+    Spell.SNAP -> Color(0xFF183C78)
+    Spell.SCRY -> Color(0xFF3A1C6A)
+    Spell.SUMMON -> Color(0xFF124A2A)
+}
+
+/** A spell's picture on a tile of its own color. Each [cast] sets off a few sparks. */
+@Composable
+private fun SpellTile(spell: Spell, lit: Boolean, cast: Int) {
+    val still = calm()
+    var spark by remember { mutableIntStateOf(SPARKS) }
+    LaunchedEffect(cast) {
+        if (cast == 0 || still) return@LaunchedEffect
+        for (step in 0..SPARKS) {
+            spark = step
+            delay(SPARK_MILLIS)
+        }
+    }
+    val tile = spellColor(spell, lit)
+    Box(
+        Modifier
+            .background(tile, RoundedCornerShape(3.dp))
+            .border(2.dp, lerp(tile, Color.White, 0.35f), RoundedCornerShape(3.dp))
+            .drawWithContent {
+                drawContent()
+                if (spark >= SPARKS) return@drawWithContent
+                val px = 2.dp.toPx()
+                // Small crosses that fly from the middle to the corners, and shrink on the way.
+                for ((x, y) in SPARK_WAYS) {
+                    val at = center + Offset(x * (6 + spark * 3) * px / 2, y * (6 + spark * 3) * px / 2)
+                    val arm = if (spark < SPARKS / 2) 1 else 0
+                    drawRect(Color(0xFFFFF8D0), at - Offset((arm + 0.5f) * px, px / 2), Size((2 * arm + 1) * px, px))
+                    drawRect(Color(0xFFFFF8D0), at - Offset(px / 2, (arm + 0.5f) * px), Size(px, (2 * arm + 1) * px))
+                }
+            }
+            .padding(2.dp),
+    ) { SpriteImage(spellSprite(spell, lit), Modifier.size(40.dp)) }
+}
+
+private const val SPARKS = 6
+private const val SPARK_MILLIS = 50L
+private val SPARK_WAYS = listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f, 0f to -1.3f)
+
 @Composable
 private fun ColumnScope.MagicMenu(state: UiState, onEvent: (UiEvent) -> Unit) {
     ScrollPane(Modifier.weight(1f)) {
         SectionTitle("SPELLS", first = true)
         Spell.entries.forEach { spell ->
+            var cast by remember { mutableIntStateOf(0) }
             Row(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 60.dp)
                     .inset()
                     .border(2.dp, Retro.Steel, RoundedCornerShape(4.dp))
-                    .retroClick("Cast ${spell.title}") { onEvent(UiEvent.Cast(spell)) }
+                    .retroClick("Cast ${spell.title}") {
+                        cast++
+                        onEvent(UiEvent.Cast(spell))
+                    }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SpriteImage(spellSprite(spell), Modifier.size(32.dp))
+                SpellTile(spell, lit = spell == Spell.LIGHT && state.torchOn, cast)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Txt(spell.title, Retro.label(11.sp, Retro.Gold))
                     Txt(spell.description, Retro.body(20.sp, Retro.Mist))
@@ -818,7 +887,7 @@ private fun RowText(label: String, hint: String, modifier: Modifier = Modifier) 
 @Composable
 private fun SwitchRow(label: String, hint: String, on: Boolean, onSwitch: (Boolean) -> Unit) {
     SettingRow(
-        Modifier.toggleable(on, remember { MutableInteractionSource() }, indication = null, role = Role.Switch, onValueChange = onSwitch),
+        Modifier.toggleable(on, remember { MutableInteractionSource() }, indication = PixelPress, role = Role.Switch, onValueChange = onSwitch),
     ) {
         RowText(label, hint, Modifier.weight(1f))
         // TalkBack says on or off by itself.

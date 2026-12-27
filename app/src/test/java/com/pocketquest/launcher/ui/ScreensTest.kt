@@ -13,10 +13,10 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -42,8 +42,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
@@ -123,6 +123,8 @@ class ScreensTest {
 
     private fun snap(name: String) {
         val dir = File(System.getProperty("screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
+        // What was tapped just before still looks pressed for a moment.
+        if (rule.mainClock.autoAdvance) rule.mainClock.advanceTimeBy(100)
         // Draw the window's view tree directly; captureToImage() waits for a frame Robolectric never sends.
         val view = rule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -1129,7 +1131,7 @@ class ScreensTest {
         rule.onNodeWithText("Your parcel is on its way").performClick()
         rule.onNodeWithText("DISMISS ALL").performClick()
         rule.onNodeWithText("ANDROID").performClick()
-        assertEquals(listOf(UiEvent.TapLetter("mail"), UiEvent.DismissAllLetters, UiEvent.OpenShade), events)
+        assertEquals(listOf(UiEvent.TapLetter("mail"), UiEvent.DismissAllLetters(setOf("chat", "mail", "system")), UiEvent.OpenShade), events)
         snap("60-letters")
     }
 
@@ -1154,7 +1156,165 @@ class ScreensTest {
         rule.onNodeWithText("Ana").performTouchInput { swipe(center, center.copy(x = center.x + 60f)) } // not far enough
         rule.onNodeWithText("Ana").performTouchInput { swipe(center, center.copy(x = center.x + 500f)) }
         rule.onNodeWithText("Turn left in 200 m").performTouchInput { swipe(center, center.copy(x = center.x + 500f)) } // ongoing
+        assertEquals(listOf<UiEvent>(UiEvent.LetterLoose, UiEvent.DismissLetter("chat")), events)
+    }
+
+    /** LETTERS with the real clock, once its curtain is down. Dismissed letters go, as in the view model. */
+    private fun liveLetters(refuse: Boolean = false): () -> List<String> {
+        var state by mutableStateOf(letters.copy(settings = letters.settings.copy(motion = Motion.FULL)))
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CompositionLocalProvider(LocalIconLoader provides FakeIcons(), LocalSkyMinute provides 23 * 60) {
+                HomeScreen(state, { event ->
+                    events += event
+                    if (!refuse) {
+                        val gone = when (event) {
+                            is UiEvent.DismissLetter -> setOf(event.key)
+                            is UiEvent.DismissAllLetters -> event.keys
+                            else -> emptySet()
+                        }
+                        state = state.copy(letters = state.letters?.filter { it.key !in gone })
+                    }
+                    if (event == UiEvent.Back) state = state.home()
+                })
+            }
+        }
+        rule.mainClock.advanceTimeBy(400)
+        return { state.letters.orEmpty().map { it.key } }
+    }
+
+    private fun left(text: String): Float = rule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.x
+
+    /** The finger lets go far out: the letter goes all the way before it is dismissed, and never jumps back. */
+    @Test fun aSwipedLetterSlidesOutBeforeItGoes() {
+        val keys = liveLetters()
+        rule.onNodeWithText("Ana").performTouchInput { down(center); repeat(6) { moveBy(Offset(60f, 0f), 30) } }
+        rule.mainClock.advanceTimeByFrame()
+        val held = left("Ana")
+        rule.onNodeWithText("Ana").performTouchInput { up() }
+        var last = held
+        while (events.none { it is UiEvent.DismissLetter }) {
+            assertEquals(5, keys().size)
+            val now = left("Ana")
+            assertTrue("$now after $last", now >= last)
+            last = now
+            rule.mainClock.advanceTimeByFrame()
+            assertTrue("still sliding", rule.mainClock.currentTime < 20_000)
+        }
+        assertTrue("$last", last > held + 200)
+        snap("66-letters-slid-out")
+        rule.mainClock.advanceTimeBy(300)
+        rule.onNodeWithText("Ana").assertDoesNotExist()
+        assertEquals(1, events.count { it is UiEvent.DismissLetter })
+    }
+
+    @Test fun theSlotBehindALetterSaysWhatLettingGoDoes() {
+        liveLetters()
+        rule.onNodeWithText("Ana").performTouchInput { down(center); repeat(3) { moveBy(Offset(40f, 0f), 30) } }
+        rule.mainClock.advanceTimeByFrame()
+        assertTrue(events.isEmpty())
+        rule.onNodeWithText("Ana").performTouchInput { repeat(4) { moveBy(Offset(60f, 0f), 30) } }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(listOf<UiEvent>(UiEvent.LetterLoose), events)
+        snap("67-letters-swiping")
+    }
+
+    @Test fun aLetterThatWasNotPulledFarSpringsBack() {
+        val keys = liveLetters()
+        val home = left("Ana")
+        rule.onNodeWithText("Ana").performTouchInput { swipe(center, center.copy(x = center.x + 120f), durationMillis = 400) }
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(home, left("Ana"), 0.5f)
+        assertTrue(events.isEmpty())
+        assertEquals(5, keys().size)
+    }
+
+    @Test fun aThrownLetterGoesToo() {
+        liveLetters()
+        rule.onNodeWithText("Ana").performTouchInput { swipe(center, center.copy(x = center.x - 180f), durationMillis = 50) }
+        rule.mainClock.advanceTimeBy(500)
         assertEquals(listOf<UiEvent>(UiEvent.DismissLetter("chat")), events)
+    }
+
+    @Test fun aLetterThatAndroidKeepsComesBack() {
+        liveLetters(refuse = true)
+        val home = left("Ana")
+        rule.onNodeWithText("Ana").performTouchInput { swipe(center, center.copy(x = center.x + 500f)) }
+        rule.mainClock.advanceTimeBy(250)
+        assertTrue(left("Ana") > home + 300)
+        rule.mainClock.advanceTimeBy(1_500)
+        assertEquals(home, left("Ana"), 0.5f)
+    }
+
+    @Test fun dismissAllSendsThemOutOneAfterAnother() {
+        val keys = liveLetters()
+        rule.onNodeWithText("DISMISS ALL").performClick()
+        rule.mainClock.advanceTimeBy(110)
+        assertTrue(left("Ana") > left("Software update ready"))
+        assertTrue(events.isEmpty())
+        snap("68-letters-dismiss-all")
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(listOf<UiEvent>(UiEvent.DismissAllLetters(setOf("chat", "mail", "system"))), events)
+        assertEquals(listOf("route", "download"), keys())
+        rule.onNodeWithText("Turn left in 200 m").assertIsDisplayed()
+    }
+
+    /** What the player asked for is done, even if the window closes before the letters are out. */
+    @Test fun dismissAllCountsAfterAQuickBack() {
+        liveLetters()
+        rule.onNodeWithText("DISMISS ALL").performClick()
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText("BACK").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        assertEquals(1, events.count { it is UiEvent.DismissAllLetters })
+    }
+
+    @Test fun aPushUpOnTheTitleClosesLetters() {
+        liveLetters()
+        rule.onNodeWithText("LETTERS").performTouchInput { down(center); repeat(6) { moveBy(Offset(0f, -30f), 20) }; up() }
+        assertEquals(listOf<UiEvent>(UiEvent.Back), events)
+    }
+
+    /** The window unrolls when it opens; when it closes it rolls up, and what is in it can't be tapped any more. */
+    @Test fun menusOpenAndCloseInSteps() {
+        var state by mutableStateOf(base.copy(settings = base.settings.copy(motion = Motion.FULL)))
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CompositionLocalProvider(LocalIconLoader provides FakeIcons(), LocalSkyMinute provides 23 * 60) { HomeScreen(state, { events += it }) }
+        }
+        rule.mainClock.advanceTimeBy(500)
+        state = state.copy(menu = Menu.LETTERS, letters = mail)
+        rule.mainClock.advanceTimeBy(100)
+        snap("69-letters-unrolling")
+        rule.onNodeWithText("ANDROID").performClick() // taps count from the start
+        assertEquals(listOf<UiEvent>(UiEvent.OpenShade), events)
+        rule.mainClock.advanceTimeBy(300)
+        val button = rule.onNodeWithText("ANDROID").fetchSemanticsNode().boundsInRoot.center
+        state = state.home()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText("ANDROID").assertDoesNotExist() // for TalkBack it is closed already
+        rule.onRoot().performTouchInput { click(button) }
+        assertEquals(1, events.size)
+        rule.mainClock.advanceTimeBy(400)
+        rule.onRoot().performTouchInput { click(button) } // now the home screen has it
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(2, events.size)
+    }
+
+    /** A swipe counts once, and while the finger is still down. */
+    @Test fun swipesCountBeforeTheFingerLifts() {
+        show(base)
+        rule.onRoot().performTouchInput { down(percentOffset(0.5f, 0.7f)); repeat(12) { moveBy(Offset(0f, -40f), 16) } }
+        assertEquals(listOf<UiEvent>(UiEvent.OpenMenu(Menu.ITEMS)), events)
+        rule.onRoot().performTouchInput { up() }
+        assertEquals(1, events.size)
+    }
+
+    @Test fun chargingAndLowBattery() {
+        show(base.copy(hud = base.hud.copy(batteryPercent = 12, charging = true)))
+        rule.onNodeWithContentDescription("Battery 12 percent, charging").assertExists()
+        snap("04-charging")
     }
 
     @Test fun letterReply() {
