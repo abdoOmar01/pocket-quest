@@ -72,7 +72,8 @@ It works on its side too:
 - **Your colors**: six window colors, an optional CRT filter, and pixel or original icons.
 - **Five scenes**: peaks, sea, desert, forest and town, behind your windows and, if you like, on your lock screen.
 - **A living sky**: the sun crosses the sky by day and the moon, in its real phase, by night, while clouds and
-  three layers of land drift past, the near ones fastest. Turn on the weather and your real
+  three layers of land drift past, the near ones fastest. Look closely for gulls, fireflies, street lamps and
+  a falling star. Turn on the weather and your real
   clouds, rain, snow, fog and storms roll in.
 - **A Hijri date**, if you want one, under the ordinary date.
 - **Arabic in pixels**: Arabic names and messages have a pixel font of their own, drawn for this app.
@@ -120,7 +121,7 @@ It works on its side too:
 - **LETTERS**: your notifications, once GOLD is on. Swipe down on the home screen or tap GOLD. Tap
   a letter to unfold it, tap again to open it; hold unfolds it too. Unfolded, it has OPEN, REPLY
   (for messages), the notification's own buttons and DISMISS; swiping it sideways also dismisses
-  it. Ongoing ones (navigation, downloads) are listed last. **ANDROID** opens the phone's own
+  it, once the slot behind it turns gold. Swipe up on the title to close. Ongoing ones (navigation, downloads) are listed last. **ANDROID** opens the phone's own
   shade, with Wi-Fi and the rest. CONFIG > SWIPE DOWN > ANDROID gives the swipe back to it.
 - **Gestures**: swipe up for ITEMS, swipe left for PORTAL, swipe down for LETTERS (or, while GOLD is off, Android's notification shade), and (when turned on)
   double tap the sky to lock the phone. Tap TIME for the clock app, HP for the battery page.
