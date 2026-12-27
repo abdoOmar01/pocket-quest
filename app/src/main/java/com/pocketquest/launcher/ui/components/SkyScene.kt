@@ -42,10 +42,14 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
-private class Star(val x: Float, val y: Float, val big: Boolean, val alpha: Float, val group: Int)
+private class Star(val x: Float, val y: Float, val big: Boolean, val alpha: Float, val group: Int, val color: Color)
 
 private val stars: List<Star> = Random(7).let { r ->
-    List(60) { Star(r.nextFloat(), r.nextFloat() * 0.85f, r.nextFloat() > 0.8f, 0.4f + r.nextFloat() * 0.6f, r.nextInt(3)) }
+    List(60) { i ->
+        // Most are white; a few burn hotter or cooler.
+        val color = if (i % 7 == 3) Color(0xFFB4CCFF) else if (i % 11 == 5) Color(0xFFFFE0A0) else Retro.White
+        Star(r.nextFloat(), r.nextFloat() * 0.85f, r.nextFloat() > 0.8f, 0.4f + r.nextFloat() * 0.6f, r.nextInt(3), color)
+    }
 }
 
 /** A raindrop or snowflake: where it starts (0 to 1) and how fast it is next to the others. */
@@ -55,14 +59,42 @@ private val drops: List<Drop> = Random(11).let { r ->
     List(WeatherKind.entries.maxOf { it.drops }) { Drop(r.nextFloat(), r.nextFloat(), 0.8f + r.nextFloat() * 0.4f) }
 }
 
-/** Rows of blocks from top to bottom, each as (first block, blocks), and how fast the cloud drifts in dp a second. */
-private class CloudShape(val speed: Float, vararg val rows: Pair<Int, Int>)
+/** A round part of a cloud, in blocks. */
+private class Puff(val x: Float, val y: Float, val r: Float)
 
-private val smallCloud = CloudShape(10f, 5 to 5, 3 to 13, 1 to 17, 0 to 19)
-private val middleCloud = CloudShape(14f, 9 to 6, 7 to 10, 3 to 17, 1 to 22, 0 to 25, 1 to 23)
+/** Some blocks beside each other in one [tone] of a cloud: 0 is the lit top, 1 its body and 2 the shaded underside. */
+private class CloudBar(val row: Int, val first: Int, val blocks: Int, val tone: Int)
+
+/** A cloud of round [puffs], the later ones in front, on a flat bottom. [speed] is how fast it drifts in dp a second. */
+private class CloudShape(val speed: Float, wide: Int, tall: Int, vararg puffs: Puff) {
+    val bars: List<CloudBar> = buildList {
+        fun tone(x: Int, y: Int): Int? {
+            val puff = puffs.lastOrNull { (x - it.x) * (x - it.x) + (y - it.y) * (y - it.y) <= it.r * it.r } ?: return null
+            // Light comes from above and a little from the left.
+            val down = ((y - puff.y) + 0.45f * (x - puff.x)) / puff.r
+            return if (y >= tall - 2) 2 else if (down < -0.4f) 0 else if (down < 0.45f) 1 else 2
+        }
+        for (y in 0 until tall) {
+            var from = 0
+            for (x in 1..wide) {
+                val now = if (x < wide) tone(x, y) else null
+                val before = tone(x - 1, y)
+                if (x < wide && now == before) continue
+                if (before != null) add(CloudBar(y, from, x - from, before))
+                from = x
+            }
+        }
+    }
+}
+
+private val smallCloud = CloudShape(10f, 19, 6, Puff(4f, 5.5f, 3.6f), Puff(14.5f, 5.5f, 3.8f), Puff(9f, 4.5f, 4.8f))
+private val middleCloud = CloudShape(14f, 26, 8, Puff(4.5f, 7.5f, 4.2f), Puff(21f, 7f, 4.4f), Puff(16f, 5.5f, 5.2f), Puff(9.5f, 5.5f, 5.6f))
 
 /** Big means near, so it also goes by fastest. */
-private val bigCloud = CloudShape(18f, 16 to 7, 6 to 19, 4 to 24, 1 to 30, 0 to 33, 2 to 29)
+private val bigCloud = CloudShape(
+    18f, 34, 10,
+    Puff(4.5f, 9.5f, 4.3f), Puff(28.5f, 9f, 4.8f), Puff(23f, 7f, 5.4f), Puff(9.5f, 7f, 5f), Puff(16f, 6.3f, 6.6f),
+)
 
 /** A cloud: where along its loop (0 to 1), and how many blocks up its top is. */
 private class Cloud(val shape: CloudShape, val x: Float, val up: Float)
@@ -73,10 +105,10 @@ private class Cloud(val shape: CloudShape, val x: Float, val up: Float)
  * between the windows; a few of the later ones are higher up.
  */
 private val clouds: List<Cloud> = listOf(
-    Cloud(bigCloud, 0.30f, 91f), Cloud(smallCloud, 0.05f, 80f), Cloud(bigCloud, 0.80f, 86f), Cloud(smallCloud, 0.55f, 88f),
-    Cloud(middleCloud, 0.15f, 84f), Cloud(middleCloud, 0.65f, 93f), Cloud(middleCloud, 0.40f, 150f),
-    Cloud(bigCloud, 0.05f, 95f), Cloud(smallCloud, 0.80f, 92f), Cloud(middleCloud, 0.90f, 88f), Cloud(bigCloud, 0.55f, 94f),
-    Cloud(smallCloud, 0.30f, 76f), Cloud(bigCloud, 0.45f, 210f), Cloud(middleCloud, 0.30f, 95f),
+    Cloud(bigCloud, 0.30f, 93f), Cloud(smallCloud, 0.05f, 82f), Cloud(bigCloud, 0.80f, 88f), Cloud(smallCloud, 0.55f, 90f),
+    Cloud(middleCloud, 0.15f, 86f), Cloud(middleCloud, 0.65f, 95f), Cloud(middleCloud, 0.40f, 152f),
+    Cloud(bigCloud, 0.05f, 97f), Cloud(smallCloud, 0.80f, 94f), Cloud(middleCloud, 0.90f, 90f), Cloud(bigCloud, 0.55f, 96f),
+    Cloud(smallCloud, 0.30f, 78f), Cloud(bigCloud, 0.45f, 212f), Cloud(middleCloud, 0.30f, 97f),
 )
 
 /** Colors of one [SkyPhase]: the sky gradient, the two mountain ridges and how bright the stars are. */
@@ -172,6 +204,14 @@ class SkyView internal constructor(
 
     /** The sky's colors from top to bottom, as ARGB. */
     val skyColors: List<Int> get() = listOf(look.top, look.mid, look.bottom).map { it.toArgb() }
+
+    private var rowColors: List<Color> = emptyList()
+
+    /** The sky's gradient in [count] rows. Kept, because mixing that many colors for every picture takes long. */
+    internal fun skyRows(count: Int): List<Color> = rowColors.takeIf { it.size == count } ?: List(count) { row ->
+        val down = (row + 0.5f) / count * 2
+        if (down < 1) lerp(look.top, look.mid, down) else lerp(look.mid, look.bottom, down - 1)
+    }.also { rowColors = it }
 }
 
 /**
@@ -254,6 +294,7 @@ internal class Scene(
         val flash = kind == WeatherKind.STORM && twinkling && Lightning.flashes(millis)
         if (open) skyInRows() else to.drawRect(Brush.verticalGradient(0f to look.top, 0.5f to look.mid, 1f to look.bottom))
         if (look.stars > 0f) stars()
+        if (twinkling) shootingStar()
         moment.moon?.let { body(it, isSun = false) }
         moment.sun?.let { body(it, isSun = true) }
         clouds()
@@ -274,12 +315,7 @@ internal class Scene(
      * without a hardware canvas a real gradient takes most of the time that a picture has.
      */
     private fun skyInRows() {
-        val rows = ceil(height / block).toInt()
-        for (row in 0 until rows) {
-            val down = (row + 0.5f) / rows * 2
-            val color = if (down < 1) lerp(look.top, look.mid, down) else lerp(look.mid, look.bottom, down - 1)
-            to.drawRect(color, Offset(0f, row * block), Size(width, block))
-        }
+        view.skyRows(ceil(height / block).toInt()).forEachIndexed { row, color -> to.drawRect(color, Offset(0f, row * block), Size(width, block)) }
     }
 
     private fun stars() {
@@ -287,9 +323,37 @@ internal class Scene(
         val twinkle = if (twinkling) ((millis / 900) % 4).toInt() else -1
         val seen = look.stars * (1f - kind.gloom)
         for (s in stars) {
+            val at = Offset(s.x * width, s.y * height)
+            if (s.big && s.group == twinkle) {
+                // The bright ones flare up into a small cross; the others dim.
+                val color = s.color.copy(alpha = s.alpha * seen)
+                val arm = s.color.copy(alpha = s.alpha * 0.5f * seen)
+                to.drawRect(arm, Offset(at.x - dot, at.y), Size(3 * dot, dot))
+                to.drawRect(arm, Offset(at.x, at.y - dot), Size(dot, 3 * dot))
+                to.drawRect(color, at, Size(dot, dot))
+                continue
+            }
             val a = (if (s.group == twinkle) s.alpha * 0.25f else s.alpha) * seen
             val d = if (s.big) dot * 1.5f else dot
-            to.drawRect(Retro.White.copy(alpha = a), Offset(s.x * width, s.y * height), Size(d, d))
+            to.drawRect(s.color.copy(alpha = a), at, Size(d, d))
+        }
+    }
+
+    /** Now and then on a clear night one falls, for less than a second. */
+    private fun shootingStar() {
+        val seen = look.stars * (1f - kind.gloom)
+        if (seen < 0.5f) return
+        val n = (millis / METEOR_EVERY).toInt()
+        val since = millis % METEOR_EVERY - (roll(n, 71) * (METEOR_EVERY - METEOR_MILLIS)).toLong()
+        if (since !in 0 until METEOR_MILLIS) return
+        val step = (since / 50).toInt()
+        val startX = width * (0.35f + 0.6f * roll(n, 72))
+        // High up where nothing covers the sky, else in the strip between the windows.
+        val startY = if (open) height * (0.08f + 0.3f * roll(n, 73)) else height - (104 - 8 * roll(n, 73)) * scale * block
+        for (tail in 0..7) {
+            val at = step * 2 - tail
+            if (at < 0) break
+            to.drawRect(Color(0xFFF4F8FF).copy(alpha = seen * (1f - tail / 8f)), Offset((startX - at * 2 * block).snapped(), (startY + at * block).snapped()), Size(2 * block, block))
         }
     }
 
@@ -305,12 +369,50 @@ internal class Scene(
         val center = Offset(bodyX(), height - up.roundToInt() * block)
         val seen = (1f - kind.gloom * 1.05f).coerceAtLeast(0f)
         if (isSun) {
-            val color = lerp(Color(0xFFF8A040), Retro.Gold, moment.mix.takeIf { moment.to == SkyPhase.DAY && moment.from != SkyPhase.DAY } ?: 1f).copy(alpha = seen)
-            pixelDisk(center, 7) { _, _ -> color }
+            sun(center, seen)
         } else {
             moon(center, seen)
         }
     }
+
+    /** How much of a sunrise or sunset there is: 1 while the glow holds, 0 by day and at night. */
+    private val afterglow: Float get() = if (moment.from == SkyPhase.DAWN || moment.from == SkyPhase.DUSK) 1f - moment.mix else 0f
+
+    /** The sun, brightest in the middle, in a glow of rings. Low it is orange in a wide glow; higher up it has rays. */
+    private fun sun(center: Offset, seen: Float) {
+        if (seen <= 0f) return
+        val low = afterglow
+        val gold = lerp(Retro.Gold, Color(0xFFF89038), low)
+        val core = lerp(Color(0xFFFFF4A8), Color(0xFFFFD070), low).copy(alpha = seen)
+        val rim = lerp(Color(0xFFF0A820), Color(0xFFE05C28), low).copy(alpha = seen)
+        val middle = gold.copy(alpha = seen)
+        val ring = gold.copy(alpha = (0.13f + 0.05f * low) * seen)
+        glow(center, if (low > 0.5f) 21 else 14, ring)
+        glow(center, if (low > 0.5f) 14 else 10, ring)
+        if (low < 0.4f) rays(center, middle)
+        pixelDisk(center, SUN_RADIUS) { x, y ->
+            val out = x * x + y * y
+            if (out <= 14) core else if (out <= 33) middle else rim
+        }
+    }
+
+    /** Eight short rays: the straight and the slanted ones take turns being the long ones. */
+    private fun rays(center: Offset, color: Color) {
+        val straight = !twinkling || (millis / 1_200) % 2 == 0L
+        fun dot(x: Int, y: Int, w: Int = 1, h: Int = 1) = to.drawRect(color, Offset(center.x + x * block, center.y + y * block), Size(w * block, h * block))
+        val long = if (straight) 3 else 2
+        dot(-9 - long + 1, 0, w = long)
+        dot(9, 0, w = long)
+        dot(0, -9 - long + 1, h = long)
+        dot(0, 9, h = long)
+        for (i in 0 until if (straight) 1 else 2) {
+            val at = 7 + i
+            dot(-at, -at); dot(at, -at); dot(-at, at); dot(at, at)
+        }
+    }
+
+    /** A ring of light around the sun or moon: a see-through disk, a little ragged like everything round here. */
+    private fun glow(center: Offset, radius: Int, color: Color) = pixelDisk(center, radius) { _, _ -> color }
 
     /**
      * The moon in its real shape, as the northern half of the world sees it. The lit side leans
@@ -320,6 +422,11 @@ internal class Scene(
     private fun moon(center: Offset, seen: Float) {
         val lit = Color(0xFFF0E8C8).copy(alpha = seen)
         val sea = Color(0xFFD0C6A4).copy(alpha = seen)
+        val rim = Color(0xFFE0D6B4).copy(alpha = seen)
+        // The fuller the moon, the more it lights up the night around it.
+        val shine = Color(0xFFF0E8C8).copy(alpha = 0.09f * moon.lit.toFloat() * seen)
+        glow(center, 14, shine)
+        glow(center, 10, shine)
         val sky = lerp(look.mid, look.bottom, (center.y / height * 2 - 1).coerceIn(0f, 1f))
         val dark = lerp(sky, Color(0xFFF0E8C8), 0.1f).copy(alpha = seen)
         val side = if (moon.waxing) 1 else -1
@@ -334,6 +441,7 @@ internal class Scene(
             when {
                 towardsSun + reach <= half * edge -> dark
                 SEAS[y + MOON_RADIUS][x + MOON_RADIUS] == '#' -> sea
+                SEAS[y + MOON_RADIUS][x + MOON_RADIUS] == 'o' -> rim
                 else -> lit
             }
         }
@@ -358,17 +466,22 @@ internal class Scene(
         if (kind.clouds == 0) return
         val lit = lerp(lerp(Color(0xFF38426E), look.bottom, 0.25f), Color(0xFFF4F6FC), moment.light)
         val body = lerp(lit, look.mid, kind.gloom * 0.6f)
-        val shade = lerp(body, look.mid, 0.4f)
+        // A low sun colors them from below the horizon's side: warm where it shines, violet where not.
+        val warm = afterglow * (1f - kind.gloom) * if (moment.sun != null) 1f else 0.5f
+        val tones = arrayOf(
+            lerp(body, Color(0xFFFFC890), 0.6f * warm),
+            lerp(lerp(body, look.mid, 0.16f), Color(0xFFE89080), 0.35f * warm),
+            lerp(lerp(body, look.mid, 0.4f), Color(0xFF8A5088), 0.3f * warm),
+        )
+        val wide = CLOUD_WIDTH * block
+        val loop = width + wide
         for (i in 0 until kind.clouds) {
             val c = clouds[i]
-            val rows = c.shape.rows
-            val wide = CLOUD_WIDTH * block
-            val loop = width + wide
             val drift = seconds * (c.shape.speed + wind * 0.25) * px
             val x = ((c.x * loop - drift).mod(loop.toDouble()).toFloat() - wide).snapped()
             val y = (height - c.up * scale * block).snapped()
-            rows.forEachIndexed { row, (first, blocks) ->
-                to.drawRect(if (row >= rows.size - 2) shade else body, Offset(x + first * block, y + row * block), Size(blocks * block, block))
+            for (bar in c.shape.bars) {
+                to.drawRect(tones[bar.tone], Offset(x + bar.first * block, y + bar.row * block), Size(bar.blocks * block, block))
             }
         }
     }
@@ -434,26 +547,31 @@ internal class Scene(
         /** Room for the widest cloud, in blocks. */
         const val CLOUD_WIDTH = 34
 
+        const val SUN_RADIUS = 7
         const val MOON_RADIUS = 6
+
+        /** One star falls in each stretch this long. */
+        const val METEOR_EVERY = 28_000L
+        const val METEOR_MILLIS = 700L
 
         /** The moon's light comes from 25 degrees below level. */
         val LEAN_COS = cos(Math.toRadians(25.0))
         val LEAN_SIN = sin(Math.toRadians(25.0))
 
-        /** The moon's dark plains, where '#' is. */
+        /** The moon's face: its dark plains, where '#' is, and craters and a shaded limb, where 'o' is. */
         val SEAS = listOf(
             ".............",
-            ".............",
-            "...##...##...",
-            "..####.####..",
-            "..###...###..",
-            ".####....##..",
-            ".###......#..",
-            "..##.........",
-            "..###........",
-            "...##........",
-            ".............",
-            "......#......",
+            "......oo.....",
+            "...###..##o..",
+            "..#####.###..",
+            "..####o.###o.",
+            ".#####...##..",
+            ".####..o.#.oo",
+            ".o##......ooo",
+            "..###....o.o.",
+            "...##..o..oo.",
+            "....o.....o..",
+            ".....#.ooo...",
             ".............",
         )
     }

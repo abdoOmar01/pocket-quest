@@ -228,8 +228,8 @@ class ScreensTest {
         File(dir, "76-moon-phases.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    /** The lit moon and its seas. */
-    private val moonlight = setOf(0xFFF0E8C8.toInt(), 0xFFD0C6A4.toInt())
+    /** The lit moon, its seas, and its craters and limb. */
+    private val moonlight = setOf(0xFFF0E8C8.toInt(), 0xFFD0C6A4.toInt(), 0xFFE0D6B4.toInt())
 
     @Test fun homeUnderAFullMoon() { show(base, hour = 0, minute = 30, moon = 180.0); snap("77-sky-full-moon") }
     @Test fun homeUnderANewMoon() { show(base, hour = 0, minute = 30, moon = 3.0); snap("78-sky-new-moon") }
