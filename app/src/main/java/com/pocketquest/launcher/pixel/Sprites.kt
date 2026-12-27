@@ -4,7 +4,7 @@ package com.pocketquest.launcher.pixel
  * A small hand-drawn sprite: rows of characters, each mapped to a color by [colors].
  * '.' (or any unmapped character) is transparent.
  */
-class Sprite(val width: Int, val height: Int, rows: List<String>, colors: Map<Char, Long>) {
+class Sprite(val width: Int, val height: Int, val rows: List<String>, colors: Map<Char, Long>) {
     /** ARGB per pixel, row by row; 0 means transparent. */
     val pixels: IntArray = IntArray(width * height).also { out ->
         rows.forEachIndexed { y, row ->
@@ -15,7 +15,10 @@ class Sprite(val width: Int, val height: Int, rows: List<String>, colors: Map<Ch
 
 private const val K = 0xFF080820
 
-private fun sprite16(colors: Map<Char, Long>, vararg rows: String) = Sprite(16, 16, rows.toList(), colors + ('k' to K))
+private fun sprite(width: Int, height: Int, colors: Map<Char, Long>, vararg rows: String) =
+    Sprite(width, height, rows.toList(), colors + ('k' to K))
+
+private fun sprite16(colors: Map<Char, Long>, vararg rows: String) = sprite(16, 16, colors, *rows)
 
 /** Sprites for the cursor, spells and HUD. App icons come from the real apps instead. */
 object Sprites {
@@ -38,20 +41,6 @@ object Sprites {
     val next = control("g....gg", "gg...gg", "ggg..gg", "gggg.gg", "gggg.gg", "ggg..gg", "gg...gg", "g....gg")
     val previous = control("gg....g", "gg...gg", "gg..ggg", "gg.gggg", "gg.gggg", "gg..ggg", "gg...gg", "gg....g")
 
-    val lute = sprite16(
-        mapOf('a' to 0xFFE07028, 'b' to 0xFFF8A040, 'd' to 0xFF8A4A18, 'w' to 0xFFF8F0A0),
-        "............kkk", "...........kddwk", "...........kdddk", "..........kddkk", ".........kddk", "........kddk",
-        "....kkkkddk", "..kkbbbbdk", ".kbbbbbdbbk", ".kbaaakkbbk", "kbaaakddkabk", "kbaaakddkabk", "kbaaaakkaabk",
-        ".kbaaaaaabk", "..kbbaabbk", "...kkkkkk",
-    )
-
-    val calendar = sprite16(
-        mapOf('a' to 0xFFE04040, 'b' to 0xFFF8F8F8, 'c' to 0xFFE04040),
-        "", "...kk.....kk", ".kkkkkkkkkkkkkk", ".kaaaaaaaaaaaak", ".kaaaaaaaaaaaak", ".kkkkkkkkkkkkkk",
-        ".kbbbbbbbbbbbbk", ".kbkbkbkbkbkbbk", ".kbbbbbbbbbbbbk", ".kbkbkbkbkbcbbk", ".kbbbbbbbbbbbbk",
-        ".kbkbkbkbkbkbbk", ".kbbbbbbbbbbbbk", ".kkkkkkkkkkkkkk",
-    )
-
     /** The potion of the app's logo (ic_launcher_foreground.xml), smaller. */
     val potion = sprite16(
         mapOf(
@@ -63,52 +52,161 @@ object Sprites {
         "...kaabaaacck", "....kaaacccck", ".....kkkkkkk",
     )
 
-    val light = sprite16(
-        mapOf('a' to 0xFFF8D030, 'b' to 0xFFFFF0A0, 'c' to 0xFF586078),
-        "", "....kkkkkkk", "...kbbbbbbbk", "...kbaaaaabk", "....kaaaaak", ".....kaaak", ".....kcack",
-        ".....kcck", ".....kcck", ".....kcck", ".....kcck", ".....kkkk",
+    // ---- The spells of MAGIC, on the grid of the app icons ----
+
+    val light = sprite(
+        20, 20,
+        mapOf(
+            'l' to 0xFF586078, 'c' to 0xFFF8F8F8, 'b' to 0xFFA8B0C8, 'd' to 0xFF687090, 'R' to 0xFFF88070, 'r' to 0xFFE04040,
+            's' to 0xFF962030, 'w' to 0xFFF8F0D0,
+        ),
+        "", "", "", "....kkkkkkkkkkkk", "...kllllllllllllk", "....kkkkkkkkkkkk", "...kcccbbbbbbdddk", "...kcccbbbbbbdddk",
+        "....kccbbbbbbddk", ".....kddddddddk", "......kRrrrrsk", "......kRrwwrsk", "......kRrwwrsk", "......kRrrrrsk",
+        "......kssssssk", "......kRrrrrsk", ".......kkkkkk", "", "", "",
     )
 
-    val alarm = sprite16(
-        mapOf('a' to 0xFFE04040, 'b' to 0xFFF8F8F8),
-        "", ".kk........kk", "kaak.kkkk.kaak", "kaakkbbbbkkaak", ".kkbbbbkbbbkk", "..kbbbbkbbbbk",
-        ".kbbbbbkbbbbbk", ".kbbbbbkkkbbbk", ".kbbbbbbbbbbbk", "..kbbbbbbbbbk", "...kbbbbbbbk",
-        "....kkkkkkk", "...kk.....kk",
+    /** The flashlight while it shines. */
+    val lightOn = sprite(
+        20, 20,
+        mapOf(
+            'l' to 0xFFFFF8D0, 'c' to 0xFFF8F8F8, 'b' to 0xFFA8B0C8, 'd' to 0xFF687090, 'R' to 0xFFF88070, 'r' to 0xFFE04040,
+            's' to 0xFF962030, 'w' to 0xFFF8F0D0, 'y' to 0x70F8D030, 'Y' to 0xC0F8E070, 'W' to 0xFFFFF8D0,
+        ),
+        "yyyYYYWWWWWWWWYYYyyy", ".yyyYYYWWWWWWYYYyyy", ".yyyYYYWWWWWWYYYyyy", "..yyyYYWWWWWWYYyyy", "..yyyYYYWWWWYYYyyy",
+        "...yyyYYWWWWYYyyy", "....kkkkkkkkkkkk", "...kllllllllllllk", "....kkkkkkkkkkkk", "...kcccbbbbbbdddk",
+        "...kcccbbbbbbdddk", "....kccbbbbbbddk", ".....kddddddddk", "......kRrrrrsk", "......kRrwwrsk", "......kRrwwrsk",
+        "......kRrrrrsk", "......kssssssk", "......kRrrrrsk", ".......kkkkkk",
     )
 
-    val camera = sprite16(
-        mapOf('a' to 0xFF687090, 'b' to 0xFFB8C0D8, 'c' to 0xFF58A8F8, 'd' to 0xFFE04040),
-        "", "", ".....kkkk", "....kbbbbk..kk", ".kkkkkkkkkkkddk", ".kaaaaaaaaaaaak", ".kaaaakkkkaaaak",
-        ".kaaakbbbbkaaak", ".kaaakbccbkaaak", ".kaaakbccbkaaak", ".kaaakbbbbkaaak", ".kaaaakkkkaaaak",
-        ".kaaaaaaaaaaaak", ".kkkkkkkkkkkkkk",
+    val alarm = sprite(
+        20, 20,
+        mapOf(
+            'R' to 0xFFF88070, 'r' to 0xFFE04040, 's' to 0xFF962030, 'w' to 0xFFF8F8F8, 'q' to 0xFFD0D8F0, 'g' to 0xFF7880A0,
+            'c' to 0xFFF8D030, 'd' to 0xFFA8B0C8,
+        ),
+        "...kkk...kk...kkk", "..kRRrk.kcck.kRRrk", ".kRRRrrkkcckkRRRrrk", ".kRRRrrkkcckkRRRrrk", ".kRRrrrkRRRRkRRrrrk",
+        ".krrrrRRRRRRRrrrrsk", "..kssRRRwggwRrrssk", "...kRRwwwkwwwwrrk", "..kRRRwwwkwwwwrrrk", "..kRRwwwwkwwwwwrrk",
+        "..kRRwwwwkwwwwwrrk", "..kRRgwwwkkkkwgrrk", "..kRRwwwwwwwwwqrsk", "..kRRwwwwwwwwqqrsk", "..krrrwwwwwwqqrssk",
+        "...krrwwwwwqqqssk", "...kkrrrwggqrsskk", "..kddkrrrrrssskddk", "..kddkkksssskkkddk", "...kk...kkkk...kk",
     )
 
-    val orb = sprite16(
-        mapOf('a' to 0xFF8848D0, 'b' to 0xFFC890F8, 'c' to 0xFFF8F8F8, 'd' to 0xFFB08818),
-        "", ".....kkkkk", "...kkbbaaakk", "..kbccbaaaaak", "..kbcbaaaaaak", ".kbbaaaaaaaaak", ".kaaaaaaaaaaak",
-        ".kaaaaaaaaaaak", "..kaaaaaaaaak", "..kaaaaaaaaak", "...kkaaaaakk", "....kdddddk", "...kdddddddk", "...kkkkkkkkk",
+    val camera = sprite(
+        20, 20,
+        mapOf(
+            'c' to 0xFFD0D8F0, 'b' to 0xFF98A0B8, 'd' to 0xFF586078, 'e' to 0xFF485068, 'y' to 0xFFF8E070, 'r' to 0xFFE04040,
+            'R' to 0xFFF88070, 'B' to 0xFFA8D8FF, 'a' to 0xFF58A8F8, 'n' to 0xFF2C64D8, 'w' to 0xFFF8F8F8,
+        ),
+        "", "", "......kkkkkkkk", ".....kcccccccckkkk", ".....kbbyyyybbkRRrk", ".kkkkkbbbbbbbbkrrrk", "kcccccccccccccccccck",
+        "kcbbbbbbkkkkbbbbbbdk", "kcbkkbbkcccckbbbyydk", "kcbbbbkcwwBackbbbbdk", "kcbbbbcBwBBaacbbbbdk", "kcbbbkcBBBaanckbbbdk",
+        "kdddddcaaaaancdddddk", "keeeeekcaaanckeeeeek", "keeeeeekcccckeeeeeek", "keeeeeeekkkkeeeeeeek", "kddddddddddddddddddk",
+        ".kkkkkkkkkkkkkkkkkk", "", "",
     )
 
-    val phone = sprite16(
-        mapOf('a' to 0xFF40C060, 'b' to 0xFFA8E8F8, 'c' to 0xFFF8F8F8),
-        "", "....kkkkkkkk", "...kaaaaaaaak", "...kakkkkkkak", "...kakbbbbkak", "...kakbccbkak", "...kakbbbbkak",
-        "...kakbbbbkak", "...kakbbbbkak", "...kakkkkkkak", "...kaaaaaaaak", "...kaaakkaaak", "...kaaakkaaak",
-        "...kaaaaaaaak", "....kkkkkkkk",
+    val orb = sprite(
+        20, 20,
+        mapOf(
+            'w' to 0xFFF8F8F8, 'b' to 0xFFD8A8F8, 'a' to 0xFFA868E8, 'v' to 0xFF7840C0, 'n' to 0xFF4A2088, 'G' to 0xFFFFF0A0,
+            'g' to 0xFFF8D030, 'o' to 0xFFB08A18, 'r' to 0xFFE04040,
+        ),
+        "........kkkk", "......kkbbbakk", ".....kwwbbbbaak", "....kwwwwbbbaaak", "...kwwwwwbbbbaaak", "..kbwwwwwbbbwaaavk",
+        "..kbwwwwwbbbaaaavk", "..kbbbwwbbbbaaaavk", "..kbbbbbbbbabbavvk", "..kbbbbbbbabaaavvk", "..kaabwbaaaaaavvvk",
+        "..kaaaaabaabawvvnk", "...kaaaaabbavvvvk", "....kaaaaaavvvvk", ".....kvvvvvvvvk", ".....kGGGGGGGGk", "....kgggggggoook",
+        "...kGGGggrrgooook", "...kggggggggooook", "....kkkkkkkkkkkk",
+    )
+
+    val phone = sprite(
+        20, 20,
+        mapOf(
+            'a' to 0xFF40C060, 'b' to 0xFFA0F0A8, 'c' to 0xFF1F7A3C, 'w' to 0xFFF8F0D0, 'g' to 0xFFF8D030, 'q' to 0xFF7880A0,
+        ),
+        "", "...kkkkkkkkkkkkkk", "..kbbbbbbbbbbbbbbk", ".kbbbaaaaaaaaaabbak", "kaaaaaaaaaaaaaaaaack", "kaaaaakkkkkkkkaaaack",
+        "kaaaaakkkkkkkkaaaack", "kccccckbbbbbbkccccck", ".kkkkkkaaaaaakkkkkk", "....kbbaakkaaack", "....kaakwqwwkack",
+        "...kbaawwwwqwaack", "...kaakqwggwwkack", "...kaakwwggwqkack", "..kbaaawqwwwwaaack", "..kaaaakwwqwkaaack",
+        "..kaaaaaakkaaaaack", "..kcccccccccccccck", "...kkkkkkkkkkkkkk", "",
+    )
+
+    // ---- Small things ----
+
+    val lute = sprite16(
+        mapOf(
+            'b' to 0xFFF8C070, 'a' to 0xFFE08030, 's' to 0xFFA04A18, 'd' to 0xFF6A3410, 'n' to 0xFFB06A30, 'w' to 0xFFF8F0D0,
+            'y' to 0xFFF8D030,
+        ),
+        ".............yyk", ".............yyd", "............kndk", "...........kwdk", "........kkkwdk", "....kkkkbawdk",
+        "..kkbbabbwdk", ".kbbbbbbbbask", ".kbbbbwkbaask", "kbbbbwkkaask", "kbbbwbaassk", "kaaddaaaask", "kaaadaaassk",
+        ".kaaaaassk", "..kaasssk", "...kkkkk",
+    )
+
+    val calendar = sprite16(
+        mapOf(
+            'w' to 0xFFF8F8F8, 'q' to 0xFFB8C0D8, 'R' to 0xFFF88070, 'r' to 0xFFE04040, 's' to 0xFF962030, 'g' to 0xFF7880A0,
+            'c' to 0xFFD0D8F0,
+        ),
+        "....k......k", "...kck....kck", ".kkkckkkkkkckkk", "kRRRcRRRRRRcRRRk", "krrrrrrrrrrrrrrk", "kssssssssssssssk",
+        "kwwwwwwwwwwwwwqk", "kwwwwwwwwwwwwwqk", "kwwgwgwgwgwgwwqk", "kwwwwwwwwwwwwwqk", "kwwgwgwgwrrgwwqk", "kwwwwwwwwrrwwwqk",
+        "kwwgwgwgwgwgwwqk", "kwwwwwwwwwwwwwqk", "kqqqqqqqqqqqqqqk", ".kkkkkkkkkkkkkk",
     )
 
     /** A sealed letter: stands in for a sender that has no icon in ITEMS. */
     val letter = sprite16(
-        mapOf('p' to 0xFFF8F0D0, 's' to 0xFFC8A060, 'r' to 0xFFE04040),
-        "", "", "kkkkkkkkkkkkkkkk", "ksppppppppppppsk", "kpsppppppppppspk",
-        "kppsppppppppsppk", "kpppsppppppspppk", "kppppsprrpsppppk", "kpppppsrrspppppk", "kppppsprrpsppppk",
-        "kpppsppppppspppk", "kppsppppppppsppk", "kpsppppppppppspk", "kkkkkkkkkkkkkkkk",
+        mapOf(
+            'w' to 0xFFFFFCF0, 'p' to 0xFFF8F0D0, 'q' to 0xFFE0D0A0, 's' to 0xFFC8A060, 'r' to 0xFFE04040, 'R' to 0xFFF88070,
+            'n' to 0xFF962030,
+        ),
+        "", "", ".kkkkkkkkkkkkkk", "kwwwwwwwwwwwwwwk", "ksppppppppppppsk", "kpsppppppppppssk", "kppsppppppppspsk",
+        "kpppsppRrppsppsk", "kppppsRRrrspppsk", "kpppqprrrrpqppsk", "kppqpprrrnppqpsk", "kpqpppprnppppqsk", "kssssssssssssssk",
+        ".kkkkkkkkkkkkkk", "", "",
     )
 
-    /** A rolled scroll: stands in for a skill (app shortcut) whose icon hasn't loaded. */
+    /** A scroll: stands in for a skill (app shortcut) whose icon hasn't loaded. */
     val scroll = sprite16(
-        mapOf('p' to 0xFFF0D8A0, 's' to 0xFFC8A060, 'r' to 0xFFE04040),
-        "", ".kkkkkkkkkkkkkk", "kssssssssssssssk", ".kkkkkkkkkkkkkk", "..kppppppppppk", "..kpkkkkkkkppk",
-        "..kppppppppppk", "..kpkkkkkppppk", "..kppppppppppk", "..kpkkkkkkkppk", "..kppppppprrpk",
-        "..kpkkkkpprrpk", ".kkkkkkkkkkkkkk", "kssssssssssssssk", ".kkkkkkkkkkkkkk",
+        mapOf(
+            'w' to 0xFFFFF4D0, 'p' to 0xFFF0D8A0, 'q' to 0xFFD8B878, 's' to 0xFFC8A060, 'o' to 0xFF8A5A28, 't' to 0xFF8A7048,
+            'r' to 0xFFE04040, 'R' to 0xFFF88070, 'n' to 0xFF962030,
+        ),
+        ".kkkkkkkkkkkkkk", "kowwwwwwwwwwwwok", "kossssssssssssok", ".kkqqqqqqqqqqkk", "..kpppppppppqk", "..kppttttttpqk",
+        "..kpppppppppqk", "..kppttttpppqk", "..kpppppppppqk", "..kpptttttRrqk", "..kppppppprrqk", "..kpppppppnpqk",
+        ".kkpppppppppqkk", "kowwwwwwwwwwwwok", "kossssssssssssok", ".kkkkkkkkkkkkkk",
+    )
+
+    /** Beside GOLD. */
+    val coin = sprite(
+        10, 10,
+        mapOf('y' to 0xFFFFF0A0, 'g' to 0xFFF8D030, 'o' to 0xFFB08A18, 'w' to 0xFFFFFCE0),
+        "...kkkk", "..kyyygk", ".kyyyyggk", "kyyywogggk", "kyyywogggk", "kyyywogggk", "kgggwoggok", ".kgggggok", "..kggook",
+        "...kkkk",
+    )
+
+    /** Beside HP while the phone charges. */
+    val bolt = sprite(
+        7, 9,
+        mapOf('g' to 0xFFF8D030, 'y' to 0xFFFFF0A0),
+        "...yyg", "...yg", "..yg", "..yyyg", "...yg", "..yg", "..g", ".g", "",
+    )
+
+    /** For LETTERS without a letter. */
+    val mailbox = sprite(
+        26, 22,
+        mapOf(
+            'd' to 0xFF8A5A30, 'n' to 0xFFB07840, 'o' to 0xFF5A3818, 'b' to 0xFF5878C8, 'c' to 0xFF98B8F8, 'e' to 0xFF4860B0,
+            's' to 0xFF304080, 'r' to 0xFFE04040, 'R' to 0xFFF88070, 'q' to 0xFFD0D8F0, 'v' to 0xFF40905A,
+        ),
+        "", ".................qRRR", ".....kkkkkkkkkkkkqrrr", "....kbeecccccccccqccck", "...keeeeeecccccccqcccck",
+        "..kbekkkkebbbbbbbqbbbsk", "..keekkkkeebbbbbbqbbbsk", "..kekkkkkkebbbbbbbbbbsk", "..kekkkkkkebbbbbbbbbbsk",
+        "..kekkkkkkebbbbbbbbbbsk", "..kekkkkkkebbbbbbbbbbsk", "..kekkkkkkebbbbbbbbbbsk", "..kekkkkkkesssssssssssk",
+        "..kessssssssssssssssssk", "...kkkkkkkknddokkkkkkk", "..........knddok", "..........knddok", "..........knddok",
+        "..........knddok", "......v..vknddok..v", ".....vvvvvvvvvvvvvvvv", "...vvvvvvvvvvvvvvvvvvvv",
+    )
+
+    /** For ITEMS without an item. */
+    val bag = sprite(
+        22, 22,
+        mapOf(
+            'c' to 0xFFD8A060, 'b' to 0xFFB07840, 's' to 0xFF8A5A30, 'n' to 0xFF6A4020, 'g' to 0xFFF8D030, 'y' to 0xFFFFF0A0,
+        ),
+        "", ".....k.kk.kk.kk", "....kbkbbkbbkbbkk", "....kccccbbbbbbbbk", "....kbbbbbbbbbbbbk", ".....kcccbbbbbssk",
+        ".....kcccbbbbbssk", ".....kyyygggggggk", ".....kcccccbbbbggg", "....kcccccccbbbgbg", "...kccccccccbbbgbgk",
+        "...kccccccccbbbgbsk", "...kccccccyybbbbbsk", "..kbbccccyyygbbbsssk", "..kbbbbbbyyygbbbsssk", "...kbbbbbggggbbsssk",
+        "...kbbbbbbggbbbsssk", "...kbbbbbbbbbbsssnk", "....kbbbbbbbssssnk", "....kknnnnnnnnnnkk", ".....kkkkkkkkkkkk", "",
     )
 }
