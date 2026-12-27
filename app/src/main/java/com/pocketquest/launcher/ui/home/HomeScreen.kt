@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +62,7 @@ import com.pocketquest.launcher.model.StepsState
 import com.pocketquest.launcher.model.UiEvent
 import com.pocketquest.launcher.model.UiState
 import com.pocketquest.launcher.model.WindowPalette
+import com.pocketquest.launcher.pixel.Sprite
 import com.pocketquest.launcher.pixel.Sprites
 import com.pocketquest.launcher.ui.components.AppIcon
 import com.pocketquest.launcher.ui.components.BardRow
@@ -71,13 +73,16 @@ import com.pocketquest.launcher.ui.components.LocalReduceMotion
 import com.pocketquest.launcher.ui.components.LocalStillFrame
 import com.pocketquest.launcher.ui.components.PixelBar
 import com.pocketquest.launcher.ui.components.PixelHand
+import com.pocketquest.launcher.ui.components.Roll
 import com.pocketquest.launcher.ui.components.SkyBackground
 import com.pocketquest.launcher.ui.components.SpriteImage
+import com.pocketquest.launcher.ui.components.StepWindow
 import com.pocketquest.launcher.ui.components.Txt
 import com.pocketquest.launcher.ui.components.TypewriterText
 import com.pocketquest.launcher.ui.components.blinkPhase
 import com.pocketquest.launcher.ui.components.calm
 import com.pocketquest.launcher.ui.components.inset
+import com.pocketquest.launcher.ui.components.opening
 import com.pocketquest.launcher.ui.components.retroClick
 import com.pocketquest.launcher.ui.components.retroWindow
 import com.pocketquest.launcher.ui.menus.ActionWindow
@@ -88,6 +93,7 @@ import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /** Sizes that shrink on short screens so everything still fits. */
@@ -142,23 +148,25 @@ private fun HomeContent(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
                 .pointerInput(menuOpen) {
                     if (menuOpen) return@pointerInput
                     var total = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { total = 0f },
-                        onDragEnd = {
-                            when {
-                                total < -swipe -> onEvent(UiEvent.OpenMenu(Menu.ITEMS))
-                                total > swipe -> onEvent(UiEvent.SwipeDown)
-                            }
-                        },
-                    ) { _, dy -> total += dy }
+                    var done = false
+                    // A swipe counts as soon as it is long enough, and only once.
+                    detectVerticalDragGestures(onDragStart = { total = 0f; done = false }) { _, dy ->
+                        total += dy
+                        if (done || abs(total) <= swipe) return@detectVerticalDragGestures
+                        done = true
+                        onEvent(if (total < 0) UiEvent.OpenMenu(Menu.ITEMS) else UiEvent.SwipeDown)
+                    }
                 }
                 .pointerInput(menuOpen) {
                     if (menuOpen) return@pointerInput
                     var total = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { total = 0f },
-                        onDragEnd = { if (total < -swipe) onEvent(UiEvent.OpenPortal) },
-                    ) { _, dx -> total += dx }
+                    var done = false
+                    detectHorizontalDragGestures(onDragStart = { total = 0f; done = false }) { _, dx ->
+                        total += dx
+                        if (done || total >= -swipe) return@detectHorizontalDragGestures
+                        done = true
+                        onEvent(UiEvent.OpenPortal)
+                    }
                 }
                 .then(if (covered || asking) Modifier.clearAndSetSemantics { } else Modifier)
                 .statusBarsPadding()
@@ -172,7 +180,7 @@ private fun HomeContent(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
             }
         }
 
-        if (covered) {
+        if (!landscape) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -181,14 +189,11 @@ private fun HomeContent(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
                     .navigationBarsPadding()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
-                if (menuOpen) {
-                    MenuWindow(state, onEvent, Modifier.weight(1f).fillMaxWidth())
-                } else {
-                    Spacer(Modifier.weight(1f))
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    StepWindow(state.takeIf { menuOpen }, ::rollOf, Modifier.fillMaxSize()) { MenuWindow(it, onEvent, Modifier.fillMaxSize()) }
                 }
-                state.actionTarget?.let { target ->
-                    Spacer(Modifier.height(8.dp))
-                    ActionWindow(target, state, onEvent, Modifier.fillMaxWidth())
+                StepWindow(state.takeIf { it.actionTarget != null }, { Roll.MIDDLE }, Modifier.fillMaxWidth()) { held ->
+                    held.actionTarget?.let { ActionWindow(it, held, onEvent, Modifier.padding(top = 8.dp).fillMaxWidth()) }
                 }
                 Spacer(Modifier.height(m.dialogue + 12.dp))
             }
@@ -200,6 +205,9 @@ private fun HomeContent(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
         state.launching?.let { LaunchOverlay(it, state.settings.pixelIcons) }
     }
 }
+
+/** LETTERS comes down like a curtain; the other menus open from their middle. */
+private fun rollOf(state: UiState) = if (state.menu == Menu.LETTERS) Roll.CURTAIN else Roll.MIDDLE
 
 @Composable
 private fun ColumnScope.PortraitHome(state: UiState, onEvent: (UiEvent) -> Unit, m: Metrics, topHeight: Dp) {
@@ -219,12 +227,14 @@ private fun ColumnScope.PortraitHome(state: UiState, onEvent: (UiEvent) -> Unit,
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         val song = state.hud.bard
         val room = maxHeight
+        // An open menu may leave a strip of it showing, cut through the middle of its text.
+        val hint = state.menu == null
         if (song != null && room >= BardSmall) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 BardWindow(song, palette, small = room < BardFull, onEvent)
-                if (room >= BardFull + 60.dp) SwipeHint { onEvent(UiEvent.OpenMenu(Menu.ITEMS)) }
+                if (hint && room >= BardFull + 60.dp) SwipeHint { onEvent(UiEvent.OpenMenu(Menu.ITEMS)) }
             }
-        } else {
+        } else if (hint) {
             SwipeHint { onEvent(UiEvent.OpenMenu(Menu.ITEMS)) }
         }
     }
@@ -262,15 +272,15 @@ private fun LandscapeHome(state: UiState, onEvent: (UiEvent) -> Unit) {
         val target = state.actionTarget
         when {
             state.menu != null -> Column(right) {
-                MenuWindow(state, onEvent, Modifier.weight(1f).fillMaxWidth(), wide = true)
+                MenuWindow(state, onEvent, Modifier.weight(1f).fillMaxWidth().opening(rollOf(state)), wide = true)
                 if (target != null) {
                     Spacer(Modifier.height(8.dp))
-                    ActionWindow(target, state, onEvent, Modifier.fillMaxWidth())
+                    ActionWindow(target, state, onEvent, Modifier.fillMaxWidth().opening(Roll.MIDDLE))
                 }
             }
             target != null -> Column(right) {
                 Spacer(Modifier.weight(1f))
-                ActionWindow(target, state, onEvent, Modifier.fillMaxWidth())
+                ActionWindow(target, state, onEvent, Modifier.fillMaxWidth().opening(Roll.MIDDLE))
             }
             else -> Row(right, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(0.5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -519,7 +529,10 @@ private fun GoldWindow(gold: Int?, palette: WindowPalette, onTap: () -> Unit) {
             .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Txt("GOLD", Retro.label(9.sp, Retro.Gold))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Txt("GOLD", Retro.label(9.sp, Retro.Gold))
+            SpriteImage(Sprites.coin, Modifier.size(15.dp).alpha(if (gold == null) 0.4f else 1f))
+        }
         if (gold == null) {
             Txt("OFF", Retro.label(12.sp))
             Txt("Tap to enable", Retro.body(18.sp, Retro.Mist), maxLines = 1)
@@ -593,6 +606,8 @@ private fun HudWindow(state: UiState, onEvent: (UiEvent) -> Unit) {
             value = battery?.let { "$it%" } ?: "--",
             description = battery?.let { "Battery $it percent${if (hud.charging) ", charging" else ""}" } ?: "Battery unknown",
             onTap = { onEvent(UiEvent.TapHp) },
+            mark = Sprites.bolt.takeIf { hud.charging },
+            alarm = battery != null && battery < 20 && !hud.charging,
         )
         val goal = state.settings.stepGoal
         when (val steps = hud.steps) {
@@ -614,7 +629,18 @@ private fun HudWindow(state: UiState, onEvent: (UiEvent) -> Unit) {
 }
 
 @Composable
-private fun StatRow(label: String, sub: String, fraction: Float, color: androidx.compose.ui.graphics.Color, value: String, description: String, onTap: (() -> Unit)? = null) {
+private fun StatRow(
+    label: String,
+    sub: String,
+    fraction: Float,
+    color: Color,
+    value: String,
+    description: String,
+    onTap: (() -> Unit)? = null,
+    /** A small picture beside the label. */
+    mark: Sprite? = null,
+    alarm: Boolean = false,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -624,10 +650,13 @@ private fun StatRow(label: String, sub: String, fraction: Float, color: androidx
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.width(74.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Txt(label, Retro.label(11.sp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Txt(label, Retro.label(11.sp))
+                if (mark != null) SpriteImage(mark, Modifier.size(11.dp, 14.dp))
+            }
             Txt(sub, Retro.body(18.sp, Retro.Mist))
         }
-        PixelBar(fraction, color, Modifier.weight(1f))
+        PixelBar(fraction, color, Modifier.weight(1f), alarm = alarm)
         Txt(value, Retro.label(11.sp), Modifier.widthIn(min = 66.dp), maxLines = 1, align = TextAlign.End)
     }
 }

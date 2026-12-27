@@ -2,8 +2,10 @@ package com.pocketquest.launcher.ui.components
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -22,7 +24,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -74,6 +76,8 @@ import com.pocketquest.launcher.pixel.Sprite
 import com.pocketquest.launcher.pixel.Sprites
 import com.pocketquest.launcher.ui.theme.Arabic
 import com.pocketquest.launcher.ui.theme.Retro
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /** Loads app icons. The real one reads the phone's apps; tests supply their own. */
@@ -138,7 +142,7 @@ fun Modifier.blockTouches(): Modifier = pointerInput(Unit) { detectTapGestures {
 /** A dark inset panel inside a window. */
 fun Modifier.inset(): Modifier = background(Retro.Ink, RoundedCornerShape(4.dp))
 
-/** Tap and long-press with no ripple; the cursor and sounds give the feedback instead. */
+/** Tap and long-press with no ripple; [PixelPress], the cursor and sounds give the feedback instead. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.retroClick(
@@ -148,7 +152,7 @@ fun Modifier.retroClick(
     onClick: () -> Unit,
 ): Modifier = combinedClickable(
     interactionSource = remember { MutableInteractionSource() },
-    indication = null,
+    indication = PixelPress,
     enabled = enabled,
     role = Role.Button,
     onClickLabel = label,
@@ -192,7 +196,11 @@ fun SpriteImage(sprite: Sprite, modifier: Modifier) {
         val oy = (size.height - px * sprite.height) / 2
         for (y in 0 until sprite.height) for (x in 0 until sprite.width) {
             val c = sprite.pixels[y * sprite.width + x]
-            if (c != 0) drawRect(Color(c), Offset(ox + x * px, oy + y * px), Size(px + 0.5f, px + 0.5f))
+            if (c == 0) continue
+            // On whole screen pixels: no seams, and see-through pixels don't overlap.
+            val left = floor(ox + x * px)
+            val top = floor(oy + y * px)
+            drawRect(Color(c), Offset(left, top), Size(floor(ox + (x + 1) * px) - left, floor(oy + (y + 1) * px) - top))
         }
     }
 }
@@ -291,22 +299,23 @@ private fun BardButton(sprite: Sprite, description: String, small: Boolean, onCl
     }
 }
 
-/** HP and XP style meter. */
+/** HP and XP style meter, lit from above. It steps to a new value; [alarm] makes it blink. */
 @Composable
-fun PixelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 12.dp) {
-    Box(
-        modifier
-            .height(height)
-            .background(Retro.Ink)
-            .border(if (height > 8.dp) 2.dp else 1.dp, Retro.Steel),
-    ) {
-        Box(
-            Modifier
-                .padding(if (height > 8.dp) 2.dp else 1.dp)
-                .fillMaxHeight()
-                .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                .background(color),
-        )
+fun PixelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 12.dp, alarm: Boolean = false) {
+    val still = calm()
+    val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), if (still) snap() else tween(420, easing = inSteps(7)), label = "bar")
+    val dim = alarm && blinkPhase()
+    val frame = if (height > 8.dp) 2.dp else 1.dp
+    Canvas(modifier.height(height).background(Retro.Ink).border(frame, Retro.Steel)) {
+        val edge = frame.toPx()
+        val inside = size.height - 2 * edge
+        val wide = ((size.width - 2 * edge) * shown).roundToInt().toFloat()
+        if (wide <= 0f) return@Canvas
+        val fill = if (dim) lerp(color, Retro.Ink, 0.55f) else color
+        val line = (inside / 4).roundToInt().coerceAtLeast(1).toFloat()
+        drawRect(fill, Offset(edge, edge), Size(wide, inside))
+        drawRect(lerp(fill, Color.White, 0.45f), Offset(edge, edge), Size(wide, line))
+        drawRect(lerp(fill, Retro.Ink, 0.35f), Offset(edge, edge + inside - line), Size(wide, line))
     }
 }
 

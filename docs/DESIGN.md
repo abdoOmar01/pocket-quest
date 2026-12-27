@@ -36,21 +36,27 @@ Those are 6:30 and 18:30, or the real ones once WEATHER is on:
 
 | Phase | Around | Sky top → mid → bottom | Extras |
 |---|---|---|---|
-| NIGHT | sunset to sunrise | `#05061A` → `#0B1038` → `#1A2360` | stars twinkle, the moon in its phase |
-| DAWN | sunrise | `#1A2360` → `#6A4A8C` → `#F0905A` | faint stars, low orange sun |
-| DAY | sunrise to sunset | `#2C64D8` → `#5C9CF0` → `#A8D8F8` | gold sun, no stars |
-| DUSK | sunset | `#140C38` → `#5A2A6A` → `#E0603A` | some stars, low orange sun |
+| NIGHT | sunset to sunrise | `#05061A` → `#0B1038` → `#1A2360` | stars twinkle, now and then one falls, the moon in its phase |
+| DAWN | sunrise | `#1A2360` → `#6A4A8C` → `#F0905A` | faint stars, low orange sun in a wide glow |
+| DAY | sunrise to sunset | `#2C64D8` → `#5C9CF0` → `#A8D8F8` | gold sun with rays, no stars |
+| DUSK | sunset | `#140C38` → `#5A2A6A` → `#E0603A` | some stars, low orange sun in a wide glow |
 
 **Sun and moon** (`model/SkyClock.kt`): the sun crosses from the left horizon at sunrise to the
 right one at sunset, then the moon does the same until sunrise. The top of the arc fits the
-strip of sky between NEXT QUEST and the guide box.
+strip of sky between NEXT QUEST and the guide box. The sun is 15 blocks across in three tones, the lightest
+in the middle, inside two see-through rings. High up it has eight rays, straight and slanted ones taking turns to be long;
+low it is orange, its rings half as big again and its rays gone. Some stars are faintly blue or gold, and the
+big ones flare into a cross as they twinkle. On a clear night a star falls once every 28 seconds.
 
 **The moon's shape** (`model/Moon.kt`) is the real one, from the time alone: the angle between moon and sun,
 by the largest terms of the moon's motion, good to about half a degree. It is not taken from the Hijri
 date, which can be more than two days away from the moon itself. The light comes from 25° below
 level, on the right while waxing and on the left while waning, as the northern half of the world
-sees it. The dark side is a tenth lighter than the sky and hides the stars. The seas are `#D0C6A4`
-on `#F0E8C8`.
+sees it. The dark side is a tenth lighter than the sky and hides the stars. The seas are `#D0C6A4`, the craters
+and the shaded limb `#E0D6B4`, on `#F0E8C8`. The two rings of light around it are brighter the fuller it is.
+
+**Clouds** have three tones: lit from above and a little from the left, with a shaded flat bottom. While the sun is
+low they turn warm on top and violet below.
 
 **Weather** (EQUIP > WEATHER, `model/Weather.kt`; colors turn grey by the gloom):
 
@@ -69,16 +75,19 @@ on `#F0E8C8`.
 
 | Name | Back (3dp a second) | Middle (8dp) | Front (18dp) |
 |---|---|---|---|
-| PEAKS (default) | ridge | ridge | ridge |
-| SEA | islands on the horizon | water with the light of the sun or moon on it, a ship | waves with foam |
-| DESERT | mesas | dunes, shaded on one side | dunes with cacti |
-| FOREST | hills | small pines | tall pines |
-| TOWN | hills | roofs that touch, a castle now and then (5dp) | houses, trees and a green |
+| PEAKS (default) | ridge | ridge | ridge with small pines; all three with snow on top and a shaded right side |
+| SEA | islands on the horizon | water with the light of the sun or moon on it, a ship | waves with foam, ripples; gulls by day (5dp) |
+| DESERT | mesas | dunes, shaded on one side | dunes with cacti, dry grass and pebbles |
+| FOREST | hills | small pines | tall pines with lit edges, trunks, moss and ferns; fireflies at night |
+| TOWN | hills | roofs that touch, a castle now and then (5dp) | houses, trees, fences, flowers and a cobbled street with lamps that are lit at night |
 
 Shapes come from their column alone, so the land has no end and never flickers. PEAKS uses the colors of the
 sky table; the others have colors for noon and lean towards those of PEAKS at night, at dawn and dusk and
 under grey skies. In TOWN the windows are lit (`#F8D070`) while it is less than 60% light. The back layer of the newer
 lands is never under 58 blocks (174dp) high, so the sun and moon always have something to set behind.
+
+All of it is plain rectangles, because LIVE may have to draw without a graphics chip. Fewer rectangles is what makes a
+picture quick, so neighbouring columns of the same height are drawn as one, and the sky's colors are mixed once a minute.
 
 **Lock screen** (EQUIP > LOCK SCREEN, `wallpaper/`): the same scenery with blocks 1.4 times as big (rounded to
 whole screen pixels) and the land at its full height, as no windows cover it. No CRT filter. STILL is
@@ -90,6 +99,14 @@ once a minute with less motion, and rests while the 16-bit home screen hides it,
 travelling past. Parallax: the three layers of land scroll at 3, 8 and 18dp a second, back to front, and small,
 middle and big clouds drift at 10, 14 and 18dp, faster in the wind. The sun, moon and stars don't
 scroll. Clouds are always there, also with SKY on NIGHT. All of it rests with less motion.
+
+**Windows** (`ui/components/Motion.kt`) move in a few hard steps, never a smooth fade. A menu opens from its middle line in 4
+steps (110 ms) and closes in 80 ms; LETTERS unrolls from the top in 7 (180 ms) and rolls up in 120 ms. Taps count
+from the first frame of opening; a closing window takes none. While a finger is on a button or a row, it lights up by
+14% white and what is on it sinks by 2dp. With less motion windows come and go at once.
+
+**Bars** have a light top edge and a dark lower one, and step to a new value. HP blinks under 20%, unless the
+phone is charging; then it has a bolt.
 
 **Window:** gradient fill, 2px white border, 6px radius, a 2px ink ring outside
 and inside the border, and a hard drop shadow offset 4px right and 6px down.
@@ -121,8 +138,8 @@ Command menus open as one large window over the top half; the dialogue box stays
 - Tap moves the cursor (blip). Tapping the selected app launches it (boot jingle + wipe to a "NOW LOADING" screen). CONFIG can switch to single-tap launch.
 - ITEMS: search ("FIND ITEM": name starts first, then later words, then initials, then anywhere; the keyboard's Go key uses the top match); select an app, then USE / EQUIP (join party, replacing the selected slot when full) / HIDE or SHOW / INFO (Android app details) / DROP (uninstall request). A `HID n` button lists hidden apps, dimmed.
 - POUCHES: a row above the ITEMS list (beside the title when on its side): ALL, each pouch, + NEW, and EDIT for the open one. The row steps aside while searching.
-- BACK closes a menu (cancel sound). Swipe up from home opens ITEMS; swipe down opens LETTERS, or Android's notification shade while GOLD is off or CONFIG > SWIPE DOWN is ANDROID.
-- LETTERS (not in the command list): one inset panel per notification with the app's icon (a sealed envelope for senders outside ITEMS), its name in gold, age, title and two lines of text, in Android's order, then ONGOING. Tap unfolds (gold frame, full text, OPEN / REPLY / the notification's own buttons / DISMISS), a second tap opens; a sideways swipe dismisses. DISMISS ALL and ANDROID (the real shade) sit on top, or beside the title on its side. REPLY puts a text box on top, clear of the keyboard; BACK leaves the reply first.
+- BACK closes a menu (cancel sound). Swipe up from home opens ITEMS; swipe down opens LETTERS, or Android's notification shade while GOLD is off or CONFIG > SWIPE DOWN is ANDROID. Swipes count as soon as the finger has gone far enough, without waiting for it to lift.
+- LETTERS (not in the command list): one inset panel per notification with the app's icon (a sealed envelope for senders outside ITEMS), its name in gold, age, title and two lines of text, in Android's order, then ONGOING. Tap unfolds (gold frame, full text, OPEN / REPLY / the notification's own buttons / DISMISS), a second tap opens; a sideways swipe dismisses. The letter follows the finger over a slot that says DISMISS, gold once letting go will do it: past 35% of the width, or with a quick flick. It is dismissed only after it has slid out; otherwise it goes back. DISMISS slides it out too, and DISMISS ALL one after the other, only the letters listed at that moment. Swiping up on the title closes LETTERS. DISMISS ALL and ANDROID (the real shade) sit on top, or beside the title on its side. REPLY puts a text box on top, clear of the keyboard; BACK leaves the reply first.
 - Double tap on the sky (not on a window) locks the phone, if CONFIG > DOUBLE TAP LOCK is on and the lock accessibility service is on.
 - Long-press any app for a small window with USE / EQUIP (or REMOVE for party members) / HIDE or SHOW / INFO / DROP, and POUCH.
 - Swipe left, or the PORTAL command, opens PORTAL; swipe right, Back or Home returns.
@@ -163,6 +180,13 @@ way back. No blips in there; the warp sound plays on the way in and out.
 The cursor is a white glove with a red cuff, 13×11 pixels of 2dp, that bobs by one of its pixels.
 The logo is a potion on a 36×36 grid of 3dp blocks (the 108dp icon canvas), inside the 66dp circle
 every launcher shows, over a night sky with mountains. `Sprites.potion` is the same potion at 16×16.
+
+## Sprites
+
+Hand-drawn in `pixel/Sprites.kt`, a letter for each pixel, with light from the top left. Spells are 20×20 like the app
+icons, at 40dp on a tile of their own color: LIGHT gold, ALARM red, SNAP blue, SCRY violet, SUMMON green. LIGHT has a
+second picture, with a beam, for while the flashlight is on. A spell sparkles when it is cast. The small ones (lute, calendar, letter,
+scroll) are 16×16. An empty mailbox and an empty bag have a drawing too.
 
 ## Pixel icons
 
