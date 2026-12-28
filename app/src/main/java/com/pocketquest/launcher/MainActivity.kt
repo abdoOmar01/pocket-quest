@@ -17,6 +17,7 @@ import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -117,6 +118,12 @@ class MainActivity : ComponentActivity() {
         vm.onResume()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android's window to choose a keyboard closes without a word.
+        if (hasFocus) vm.onFocus()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
@@ -152,6 +159,8 @@ class MainActivity : ComponentActivity() {
             Effect.OpenNotificationAccess -> openNotificationAccess()
             Effect.OpenHomeSettings -> start(Intent(Settings.ACTION_HOME_SETTINGS))
             Effect.OpenPrivacy -> start(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY)))
+            Effect.OpenKeyboardSettings -> start(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            Effect.PickKeyboard -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             Effect.OpenLiveWallpaper -> openLiveWallpaper()
             Effect.OpenClock -> start(Intent(AlarmClock.ACTION_SHOW_ALARMS))
             Effect.OpenBattery -> if (!tryStart(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))) start(Intent(Settings.ACTION_SETTINGS))

@@ -80,6 +80,7 @@ import com.pocketquest.launcher.model.Alphabet
 import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.AppShortcut
 import com.pocketquest.launcher.model.ItemAction
+import com.pocketquest.launcher.model.KeyboardStatus
 import com.pocketquest.launcher.model.Land
 import com.pocketquest.launcher.model.Menu
 import com.pocketquest.launcher.model.Motion
@@ -641,6 +642,11 @@ private fun ColumnScope.EquipMenu(state: UiState, onEvent: (UiEvent) -> Unit) {
             RetroButton("STILL", button, description = "Still picture on the lock screen") { onEvent(UiEvent.UseLockPicture) }
         }
 
+        if (state.keyboard != KeyboardStatus.OFF) {
+            SectionTitle("KEYBOARD")
+            ChoiceRow("BACKDROP", "Behind the keys", listOf("SCENE" to s.keyScene, "WINDOW" to !s.keyScene)) { onEvent(UiEvent.SetKeyScene(it == 0)) }
+        }
+
         SectionTitle("SCREEN")
         SwitchRow("CRT FILTER", "Scanlines and vignette", s.crt) { onEvent(UiEvent.SetCrt(it)) }
         ChoiceRow(
@@ -828,6 +834,21 @@ private fun ColumnScope.ConfigMenu(state: UiState, onEvent: (UiEvent) -> Unit) {
             Motion.entries.map { it.label to (s.motion == it) },
         ) { onEvent(UiEvent.SetMotion(Motion.entries[it])) }
         SwitchRow("ROTATE", "Turn with the phone", s.rotate) { onEvent(UiEvent.SetRotate(it)) }
+
+        SectionTitle("KEYBOARD")
+        val (hint, next) = when (state.keyboard) {
+            KeyboardStatus.OFF -> "A keyboard for every app" to "SET UP"
+            KeyboardStatus.ADDED -> "Added, but not chosen yet" to "PICK"
+            KeyboardStatus.CHOSEN -> "Writes in every app" to "CHANGE"
+        }
+        SettingRow {
+            RowText("16-BIT KEYS", hint, Modifier.weight(1f))
+            RetroButton(next, description = if (state.keyboard == KeyboardStatus.OFF) "Set up the keyboard" else "Pick a keyboard") { onEvent(UiEvent.SetUpKeyboard) }
+        }
+        if (state.keyboard != KeyboardStatus.OFF) {
+            SwitchRow("KEY SOUND", "A blip for each key", s.keySound) { onEvent(UiEvent.SetKeySound(it)) }
+            SwitchRow("KEY BUZZ", "A tick for each key", s.keyBuzz) { onEvent(UiEvent.SetKeyBuzz(it)) }
+        }
 
         SectionTitle("GOALS")
         StepperRow(

@@ -116,6 +116,21 @@
                 android:resource="@xml/sky_wallpaper" />
         </service>
 
+        <!-- The 16-bit keyboard: optional, does nothing until the player adds and picks it in Android's settings.
+             Only Android can start it. It cannot be used before the first unlock, when its settings can't be read. -->
+        <service
+            android:name=".keyboard.KeyboardService"
+            android:exported="true"
+            android:label="@string/keyboard_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/keyboard" />
+        </service>
+
         <!-- Double tap to lock: optional, off until the player turns it on in CONFIG and Android's settings. -->
         <service
             android:name=".hud.LockService"

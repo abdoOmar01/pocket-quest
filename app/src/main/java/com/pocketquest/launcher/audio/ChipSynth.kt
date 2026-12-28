@@ -25,7 +25,7 @@ class ChipSynth {
     }
 
     private fun build(sfx: Sfx): AudioTrack {
-        val pcm = ChipTones.render(sfx.notes)
+        val pcm = ChipTones.render(sfx.notes, volume = sfx.volume)
         val track = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()

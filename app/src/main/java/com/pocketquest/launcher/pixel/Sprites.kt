@@ -41,6 +41,31 @@ object Sprites {
     val next = control("g....gg", "gg...gg", "ggg..gg", "gggg.gg", "gggg.gg", "ggg..gg", "gg...gg", "g....gg")
     val previous = control("gg....g", "gg...gg", "gg..ggg", "gg.gggg", "gg.gggg", "gg..ggg", "gg...gg", "gg....g")
 
+    // ---- The keyboard's own keys ----
+
+    private fun sign(width: Int, color: Long, vararg rows: String) = Sprite(width, rows.size, rows.toList(), mapOf('g' to color))
+    private val shiftRows = arrayOf(".....g", "....g.g", "...g...g", "..g.....g", ".g.......g", "gggg...gggg", "...g...g", "...g...g", "...ggggg")
+    private val shiftOnRows = arrayOf(".....g", "....ggg", "...ggggg", "..ggggggg", ".ggggggggg", "ggggggggggg", "...ggggg", "...ggggg", "...ggggg")
+    val shift = sign(11, 0xFFF8F8F8, *shiftRows)
+    val shiftOn = sign(11, 0xFFF8D030, *shiftOnRows)
+
+    /** With a bar under it: capitals until it is tapped again. */
+    val shiftLock = sign(11, 0xFFF8D030, *shiftOnRows, "", "...ggggg", "...ggggg")
+    val delete = sign(
+        14, 0xFFF8F8F8,
+        "....gggggggggg", "...ggggggggggg", "..ggg.gggg.ggg", ".ggggg.gg.gggg", "ggggggg..ggggg", ".ggggg.gg.gggg", "..ggg.gggg.ggg",
+        "...ggggggggggg", "....gggggggggg",
+    )
+
+    /** A new line. */
+    val enter = sign(12, 0xFF080820, "..........gg", "..........gg", "...g......gg", "..gg......gg", ".ggggggggggg", "gggggggggggg", ".ggg", "..gg", "...g")
+    val globe = sign(
+        11, 0xFFF8F8F8,
+        "...ggggg", ".gg.g.g.gg", ".g..g.g..g", "g..g...g..g", "ggggggggggg", "g..g...g..g", "ggggggggggg", "g..g...g..g", ".g..g.g..g",
+        ".gg.g.g.gg", "...ggggg",
+    )
+    val space = sign(14, 0xFFD0D8F0, "g............g", "g............g", "gggggggggggggg")
+
     /** The potion of the app's logo (ic_launcher_foreground.xml), smaller. */
     val potion = sprite16(
         mapOf(

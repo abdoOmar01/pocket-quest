@@ -25,6 +25,15 @@ enum class Consent(val title: String, val intro: String, val uses: List<String>,
         ),
         "It cannot read your screen, is told nothing about what you do, and collects no data.",
     ),
+    KEYBOARD(
+        "YOUR KEYBOARD",
+        "Whatever keyboard you use sees everything you type with it, passwords too. Android warns about that for every keyboard you add.",
+        listOf(
+            "This one hands what you type to the app you type in.",
+            "To delete, and to know when a capital or a full stop is due, it looks at the text beside the cursor.",
+        ),
+        "It stores nothing you type, keeps no list of your words, and sends none of it anywhere.",
+    ),
     WEATHER(
         "YOUR ROUGH LOCATION",
         "WEATHER uses your approximate location to show your real weather, while the home screen or the LIVE wallpaper can be seen.",

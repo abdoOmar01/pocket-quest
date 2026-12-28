@@ -241,6 +241,8 @@ def collect():
         name = f"uni{ord(char):04X}"
         cmap[ord(char)] = name
         glyphs[name] = SHAPES[shape]
+    # Harakat on their own are shown on a tatweel.
+    bases.append(f"uni{ord('ـ'):04X}")
     marks = {}
     for side, signs in (("above", ABOVE), ("below", BELOW)):
         for char, shape in signs.items():

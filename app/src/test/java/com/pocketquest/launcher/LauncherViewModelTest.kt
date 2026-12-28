@@ -32,6 +32,7 @@ import com.pocketquest.launcher.model.Effect
 import com.pocketquest.launcher.model.Hijri
 import com.pocketquest.launcher.model.ItemAction
 import com.pocketquest.launcher.model.Land
+import com.pocketquest.launcher.model.KeyboardStatus
 import com.pocketquest.launcher.model.Menu
 import com.pocketquest.launcher.model.Motion
 import com.pocketquest.launcher.model.PlacedWidget
@@ -251,6 +252,7 @@ class LauncherViewModelTest {
         Consent.LOCK to listOf(UiEvent.SetDoubleTapLock(true)),
         Consent.WEATHER to listOf(UiEvent.SetWeather(true)),
         Consent.CALENDAR to listOf(UiEvent.TapQuest),
+        Consent.KEYBOARD to listOf(UiEvent.SetUpKeyboard),
     )
 
     @Test fun `nothing is asked of Android before AGREE, and any other way out changes nothing`() {
@@ -679,6 +681,77 @@ class LauncherViewModelTest {
         vm.onEvent(UiEvent.DoubleTapHome)
         vm.waitFor("lock") { effects.isNotEmpty() }
         assertEquals(listOf<Effect>(Effect.LockScreen), effects)
+    }
+
+    // ---- Keyboard ----
+
+    @Test fun `the keyboard is added, then picked, with a guide all the way`() {
+        val vm = newVm()
+        var status = KeyboardStatus.OFF
+        vm.keyboardStatus = { status }
+        vm.waitFor("loading") { !it.loading }
+        val effects = mutableListOf<Effect>()
+        scope.launch { vm.effects.collect { effects += it } }
+        vm.onEvent(UiEvent.OpenMenu(Menu.CONFIG))
+        vm.onEvent(UiEvent.SetUpKeyboard)
+        vm.onEvent(UiEvent.Agree)
+        readGuide(vm).forEach { assertTrue("too long for a small screen: $it", it.length <= 58) }
+        assertTrue(effects.isEmpty())
+        vm.onEvent(UiEvent.AdvanceDialogue)
+        vm.waitFor("Android's list") { effects == listOf<Effect>(Effect.OpenKeyboardSettings) }
+
+        status = KeyboardStatus.ADDED
+        vm.onResume()
+        vm.onFocus() // Android tells both ways
+        vm.waitFor("added") { it.keyboard == KeyboardStatus.ADDED }
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+        vm.waitFor("the picker") { effects.size == 2 }
+        assertEquals(Effect.PickKeyboard, effects[1])
+
+        status = KeyboardStatus.CHOSEN
+        vm.onFocus()
+        vm.waitFor("chosen") { it.keyboard == KeyboardStatus.CHOSEN && it.message.startsWith("Your quill is ready") }
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+        assertEquals(2, effects.size)
+    }
+
+    @Test fun `coming back without the keyboard changes nothing`() {
+        val vm = newVm()
+        vm.keyboardStatus = { KeyboardStatus.OFF }
+        vm.waitFor("loading") { !it.loading }
+        val effects = mutableListOf<Effect>()
+        scope.launch { vm.effects.collect { effects += it } }
+        vm.onEvent(UiEvent.OpenMenu(Menu.CONFIG))
+        vm.onEvent(UiEvent.SetUpKeyboard)
+        vm.onEvent(UiEvent.Agree)
+        readGuide(vm)
+        vm.onEvent(UiEvent.AdvanceDialogue)
+        vm.waitFor("Android's list") { effects.size == 1 }
+        vm.onResume()
+        vm.waitFor("the news") { it.message.contains("not switched on") }
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+        assertEquals(1, effects.size)
+    }
+
+    @Test fun `once added, no second consent is needed, and it can be changed back`() {
+        val vm = newVm()
+        for (status in listOf(KeyboardStatus.ADDED, KeyboardStatus.CHOSEN)) {
+            vm.keyboardStatus = { status }
+            vm.onEvent(UiEvent.SetUpKeyboard)
+            assertNull(vm.state.value.consent)
+        }
+        val effects = mutableListOf<Effect>()
+        scope.launch { vm.effects.collect { effects += it } }
+        vm.waitFor("both") { effects == listOf<Effect>(Effect.PickKeyboard, Effect.PickKeyboard) }
+    }
+
+    @Test fun `the keyboard's settings are kept`() {
+        val vm = newVm()
+        vm.waitFor("loading") { !it.loading }
+        vm.onEvent(UiEvent.SetKeySound(false))
+        vm.onEvent(UiEvent.SetKeyBuzz(false))
+        vm.onEvent(UiEvent.SetKeyScene(false))
+        newVm().waitFor("saved") { s -> s.settings.let { !it.keySound && !it.keyBuzz && !it.keyScene } }
     }
 
     // ---- PORTAL ----
