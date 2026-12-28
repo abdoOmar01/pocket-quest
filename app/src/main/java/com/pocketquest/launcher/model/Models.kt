@@ -114,6 +114,19 @@ enum class Motion(val label: String) {
     LESS("LESS"),
 }
 
+/** How far the player is with Pocket Quest's keyboard, which only Android's own screens can turn on. */
+enum class KeyboardStatus {
+    /** Not in Android's list of keyboards in use. */
+    OFF,
+
+    /** In the list, but another one is chosen. */
+    ADDED,
+    CHOSEN,
+}
+
+/** What the keyboard's letters are; its globe key goes to the next one. [label] is on the space bar. */
+enum class KeyLanguage(val label: String) { ENGLISH("English"), ARABIC("العربية") }
+
 data class Settings(
     val palette: WindowPalette = WindowPalette.AZURE,
     val crt: Boolean = true,
@@ -143,6 +156,14 @@ data class Settings(
     val hijri: Boolean = false,
     /** Days to move the Hijri date by, for places where the month starts by sighting the moon. */
     val hijriOffset: Int = 0,
+    /** The language the keyboard was last left in. */
+    val keyLanguage: KeyLanguage = KeyLanguage.ENGLISH,
+    /** Blips while typing on the keyboard. Its own switch: [sound] is for the launcher. */
+    val keySound: Boolean = true,
+    /** A short buzz for each key. */
+    val keyBuzz: Boolean = true,
+    /** The scene shows behind the keys; off, they sit on the window color. */
+    val keyScene: Boolean = true,
 ) {
     /** Whether to keep still, given Android's own "Remove animations" setting. */
     fun reduceMotion(system: Boolean): Boolean = when (motion) {
@@ -251,6 +272,7 @@ data class UiState(
     val liveRun: LiveRun? = null,
     /** How fast it moved then; null until it has moved for a few seconds. */
     val livePace: LivePace? = null,
+    val keyboard: KeyboardStatus = KeyboardStatus.OFF,
     /** Android's "Remove animations" is on. */
     val systemReducedMotion: Boolean = false,
     /** The full-color widget screen is showing instead of the 16-bit one. */
@@ -401,6 +423,12 @@ sealed interface UiEvent {
     data object SendReply : UiEvent
     data object SetAsHome : UiEvent
     data object OpenPrivacy : UiEvent
+
+    /** Add the keyboard, or pick it, or pick another: whatever comes next. */
+    data object SetUpKeyboard : UiEvent
+    data class SetKeySound(val on: Boolean) : UiEvent
+    data class SetKeyBuzz(val on: Boolean) : UiEvent
+    data class SetKeyScene(val on: Boolean) : UiEvent
     data object AdvanceDialogue : UiEvent
     data class UseSkill(val skill: AppShortcut) : UiEvent
 
@@ -433,6 +461,12 @@ sealed interface Effect {
 
     /** The privacy policy, on the web. */
     data object OpenPrivacy : Effect
+
+    /** Android's list of keyboards, to switch ours on in. */
+    data object OpenKeyboardSettings : Effect
+
+    /** Android's small window to choose one of the keyboards in use. */
+    data object PickKeyboard : Effect
     data class OpenQuest(val eventId: Long?) : Effect
     data object OpenLiveWallpaper : Effect
     data object OpenClock : Effect

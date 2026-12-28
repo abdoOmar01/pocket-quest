@@ -51,6 +51,15 @@ class ArabicTest {
         }
     }
 
+    @Test fun `harakat sit above or below what they are on, a tatweel too`() {
+        fun height(mark: Char, on: String): Float = shape("$on$mark").let { g -> (0 until g.glyphCount()).map(g::getGlyphY).first { it != 0f } }
+        for (on in listOf("ب", "ـ")) {
+            // Down is positive here.
+            for (above in "\u064B\u064C\u064E\u064F\u0651\u0652") assertTrue("$on ${above.code}", height(above, on) < 0)
+            for (below in "\u064D\u0650") assertTrue("$on ${below.code}", height(below, on) > 0)
+        }
+    }
+
     @Test fun `lam and alef become one`() {
         for (alef in "اأإآ") {
             assertEquals(1, glyphs("ل$alef").size)

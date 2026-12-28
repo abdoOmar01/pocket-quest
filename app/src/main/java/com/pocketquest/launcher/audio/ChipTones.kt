@@ -5,7 +5,7 @@ import kotlin.math.exp
 /** A note: frequency in Hz and length in seconds. */
 data class Note(val hz: Double, val seconds: Double)
 
-enum class Sfx(val notes: List<Note>) {
+enum class Sfx(val notes: List<Note>, val volume: Double = ChipTones.VOLUME) {
     BLIP(listOf(Note(880.0, 0.04))),
     SELECT(listOf(Note(660.0, 0.06), Note(990.0, 0.09))),
     CANCEL(listOf(Note(520.0, 0.06), Note(330.0, 0.09))),
@@ -15,13 +15,22 @@ enum class Sfx(val notes: List<Note>) {
     /** Into PORTAL's full color, and back to 16 bits. */
     WARP(listOf(262, 330, 392, 523, 659, 784, 1047, 1319, 1568).map { Note(it.toDouble(), 0.055) } + Note(2093.0, 0.2)),
     UNWARP(listOf(1568, 1319, 1047, 784, 659, 523, 392, 330).map { Note(it.toDouble(), 0.055) } + Note(262.0, 0.16)),
+
+    // The keyboard's: short, and much quieter, as there are many of them.
+    KEY(listOf(Note(740.0, 0.025)), KEY_VOLUME),
+    KEY_SPACE(listOf(Note(494.0, 0.03)), KEY_VOLUME),
+    KEY_DELETE(listOf(Note(392.0, 0.03)), KEY_VOLUME),
+    KEY_ENTER(listOf(Note(659.0, 0.03), Note(988.0, 0.05)), KEY_VOLUME),
 }
+
+private const val KEY_VOLUME = 0.09
 
 /** Renders square-wave chiptune sequences to 16-bit mono PCM. No audio files needed. */
 object ChipTones {
     const val SAMPLE_RATE = 22050
+    const val VOLUME = 0.22
 
-    fun render(notes: List<Note>, sampleRate: Int = SAMPLE_RATE, volume: Double = 0.22): ShortArray {
+    fun render(notes: List<Note>, sampleRate: Int = SAMPLE_RATE, volume: Double = VOLUME): ShortArray {
         val total = notes.sumOf { (it.seconds * sampleRate).toInt() }
         val out = ShortArray(total)
         var i = 0

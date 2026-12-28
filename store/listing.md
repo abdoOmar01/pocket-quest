@@ -33,6 +33,11 @@ A HOME SCREEN THAT WORKS
 • PORTAL: swipe left for your real Android widgets, in full color
 • Works on its side, with large text and with TalkBack
 
+A KEYBOARD TOO
+• 16-bit keys for every app, in English and Arabic
+• Your scene behind the keys, and quiet blips as you type
+• Optional, and it never stores or sends what you type
+
 YOUR LOOK
 • Six window colors, a CRT filter, pixel or original icons
 • A party of 4, 6 or 8

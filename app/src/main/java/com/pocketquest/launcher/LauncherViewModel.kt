@@ -4,12 +4,11 @@ import android.Manifest
 import android.app.Application
 import android.content.ComponentName
 import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.service.notification.NotificationListenerService
 import android.text.format.DateFormat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.pocketquest.launcher.audio.Buzzer
 import com.pocketquest.launcher.audio.ChipSynth
 import com.pocketquest.launcher.audio.Sfx
 import com.pocketquest.launcher.data.AppRepository
@@ -30,6 +29,7 @@ import com.pocketquest.launcher.hud.readNextQuest
 import com.pocketquest.launcher.hud.stepPermission
 import com.pocketquest.launcher.hud.stepTotalFlow
 import com.pocketquest.launcher.hud.systemReducedMotion
+import com.pocketquest.launcher.keyboard.KeyboardService
 import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.AppShortcut
 import com.pocketquest.launcher.model.Consent
@@ -37,6 +37,7 @@ import com.pocketquest.launcher.model.Effect
 import com.pocketquest.launcher.model.Hijri
 import com.pocketquest.launcher.model.Hud
 import com.pocketquest.launcher.model.ItemAction
+import com.pocketquest.launcher.model.KeyboardStatus
 import com.pocketquest.launcher.model.Land
 import com.pocketquest.launcher.model.Letter
 import com.pocketquest.launcher.model.LogEntry
@@ -97,7 +98,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val synth = ChipSynth()
     private val torch = Torch(application)
     private val bard = BardSource(application)
-    private val vibrator: Vibrator? = application.getSystemService(Vibrator::class.java)
+    private val buzzer = Buzzer(application)
 
     private val _state = MutableStateFlow(UiState(systemReducedMotion = systemReducedMotion(application)))
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -136,6 +137,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     internal var setLockPicture: suspend (Settings, Weather?) -> Boolean = LockPicture(application)::set
     internal var livePlace: () -> LivePlace = { SkyWallpaperService.place(application) }
     private var lockPictureJob: Job? = null
+
+    /** How far the keyboard is; tests say so themselves. */
+    internal var keyboardStatus: () -> KeyboardStatus = { KeyboardService.status(application) }
+
+    /** Android's list of keyboards is open, or its window to choose one: see what came of it. */
+    private var addingKeyboard = false
+    private var pickingKeyboard = false
 
     /** Whether Google Play installed this app; tests say so themselves. */
     internal var fromPlay: () -> Boolean = { installedFromPlay(application) }
@@ -226,6 +234,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             previewedWallpaper = false
             tellLivePlace()
         }
+        refreshKeyboard()
         viewModelScope.launch { refreshQuest() }
         refreshBard()
         if (notificationAccessEnabled(context)) {
@@ -237,6 +246,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             GoldCounter.byApp.value = emptyMap()
         }
     }
+
+    /** The launcher is in front again, also after one of Android's small windows. */
+    fun onFocus() = refreshKeyboard()
 
     /** The home button was pressed: with the launcher [alreadyShowing], or to come back to it. */
     fun onHome(alreadyShowing: Boolean = true) {
@@ -387,15 +399,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             UiEvent.TapBard -> tapBard()
             // No blips over the music: these only buzz.
             UiEvent.BardPlayPause -> _state.value.hud.bard?.let { song ->
-                if (_state.value.settings.haptics) buzz()
+                if (_state.value.settings.haptics) buzzer.tick()
                 bard.playOrPause(play = !song.playing)
             }
             UiEvent.BardNext -> {
-                if (_state.value.settings.haptics) buzz()
+                if (_state.value.settings.haptics) buzzer.tick()
                 bard.next()
             }
             UiEvent.BardPrevious -> {
-                if (_state.value.settings.haptics) buzz()
+                if (_state.value.settings.haptics) buzzer.tick()
                 bard.previous()
             }
             is UiEvent.SetRotate -> changeSettings(
@@ -455,7 +467,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 dismissLetters(listOf(l), "The letter from ${letterSender(l)} is gone.")
             }
             is UiEvent.DismissAllLetters -> dismissAll(event.keys)
-            UiEvent.LetterLoose -> if (_state.value.settings.haptics) buzz()
+            UiEvent.LetterLoose -> if (_state.value.settings.haptics) buzzer.tick()
             is UiEvent.StartReply -> letter(event.key)?.let { l ->
                 sfx(Sfx.SELECT)
                 _state.update { it.copy(letterCursor = l.key, reply = Reply(l.key)) }
@@ -469,7 +481,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             UiEvent.PickWidget -> pickWidget()
             is UiEvent.AddWidget -> addWidget(event.choice)
             is UiEvent.HoldWidget -> {
-                if (_state.value.settings.haptics) buzz()
+                if (_state.value.settings.haptics) buzzer.tick()
                 _state.update { it.copy(heldWidget = event.id) }
             }
             is UiEvent.ResizeWidget -> saveWidgets(
@@ -498,6 +510,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 say("The privacy scroll opens in your browser.")
                 send(Effect.OpenPrivacy)
             }
+            UiEvent.SetUpKeyboard -> setUpKeyboard()
+            is UiEvent.SetKeySound -> changeSettings(if (event.on) "The keys blip as you type." else "The keys are silent now.") { it.copy(keySound = event.on) }
+            is UiEvent.SetKeyBuzz -> {
+                if (event.on) buzzer.tick()
+                changeSettings(if (event.on) "The keys buzz as you type." else "The keys keep still now.") { it.copy(keyBuzz = event.on) }
+            }
+            is UiEvent.SetKeyScene -> changeSettings(
+                if (event.on) "Your land shows behind the keys." else "The keys sit on your window color.",
+            ) { it.copy(keyScene = event.on) }
         }
     }
 
@@ -753,6 +774,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             Consent.LOCK -> {
                 changeSettings("Double tap the sky to lock the phone.") { it.copy(doubleTapLock = true) }
                 sayPages(lockGuidePages(), then = ::openAccessibilitySettings)
+            }
+            Consent.KEYBOARD -> {
+                sfx(Sfx.SELECT)
+                sayPages(KEYBOARD_PAGES + OPEN_SETTINGS_PAGE, then = ::openKeyboardSettings)
             }
             Consent.WEATHER -> startWeather()
             Consent.STEPS -> {
@@ -1233,6 +1258,56 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    // ---- Keyboard ---------------------------------------------------------------------------
+
+    private fun setUpKeyboard() {
+        val status = keyboardStatus()
+        _state.update { it.copy(keyboard = status) }
+        when (status) {
+            KeyboardStatus.OFF -> ask(Consent.KEYBOARD)
+            KeyboardStatus.ADDED -> pickKeyboard("Now pick Pocket Quest keyboard from the list.")
+            KeyboardStatus.CHOSEN -> pickKeyboard("Pick any keyboard you like.")
+        }
+    }
+
+    private fun openKeyboardSettings() {
+        sfx(Sfx.SELECT)
+        say("Switch on Pocket Quest keyboard, then come back here.")
+        addingKeyboard = true
+        send(Effect.OpenKeyboardSettings)
+    }
+
+    private fun pickKeyboard(message: String) {
+        sfx(Sfx.SELECT)
+        say(message)
+        pickingKeyboard = true
+        send(Effect.PickKeyboard)
+    }
+
+    private fun refreshKeyboard() {
+        viewModelScope.launch {
+            val before = _state.value.keyboard
+            val status = withContext(Dispatchers.IO) { runCatching(keyboardStatus).getOrDefault(KeyboardStatus.OFF) }
+            _state.update { it.copy(keyboard = status) }
+            // Only while the player is still where they asked for it.
+            val waiting = _state.value.menu == Menu.CONFIG
+            if (addingKeyboard) {
+                addingKeyboard = false
+                if (!waiting) return@launch
+                if (status == KeyboardStatus.OFF) {
+                    say("The keyboard is not switched on. Nothing has changed.")
+                } else if (status == KeyboardStatus.ADDED) {
+                    // Android shows its window only over an app that has settled in front.
+                    delay(PICKER_SETTLE_MILLIS)
+                    if (_state.value.menu == Menu.CONFIG) pickKeyboard("Added! Now pick Pocket Quest keyboard.")
+                }
+            } else if (pickingKeyboard && status != before) {
+                pickingKeyboard = false
+                if (waiting) say(if (status == KeyboardStatus.CHOSEN) "Your quill is ready, hero. It writes in every app." else "Another keyboard writes now.")
+            }
+        }
+    }
+
     // ---- Weather ----------------------------------------------------------------------------
 
     private fun setWeather(on: Boolean) {
@@ -1392,17 +1467,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun sfx(sfx: Sfx, haptic: Boolean = false, settings: Settings = _state.value.settings) {
         if (settings.sound) synth.play(sfx)
-        if (haptic && settings.haptics) buzz()
-    }
-
-    private fun buzz() {
-        val v = vibrator ?: return
-        if (!v.hasVibrator()) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
-        } else {
-            v.vibrate(VibrationEffect.createOneShot(12, VibrationEffect.DEFAULT_AMPLITUDE))
-        }
+        if (haptic && settings.haptics) buzzer.tick()
     }
 
     private fun send(effect: Effect) {
@@ -1425,6 +1490,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             "Switch greyed out? Android locks it for apps from a file.",
             "Fix: App info > three dots > Allow restricted settings.",
         )
+        val KEYBOARD_PAGES = listOf(
+            "Next, switch on Pocket Quest keyboard in Android's list.",
+            "Android warns you there, as it does for every keyboard.",
+            "Then come back here to pick it.",
+        )
+
+        /** After Android's list of keyboards, wait this long before its window to choose one. */
+        const val PICKER_SETTLE_MILLIS = 500L
+
         const val OPEN_SETTINGS_PAGE = "Tap this box to open the settings."
     }
 }

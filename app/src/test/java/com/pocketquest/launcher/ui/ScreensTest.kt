@@ -55,6 +55,7 @@ import com.pocketquest.launcher.R
 import com.pocketquest.launcher.model.Bard
 import com.pocketquest.launcher.model.Consent
 import com.pocketquest.launcher.model.Hijri
+import com.pocketquest.launcher.model.KeyboardStatus
 import com.pocketquest.launcher.model.Land
 import com.pocketquest.launcher.model.Letter
 import com.pocketquest.launcher.model.LetterAction
@@ -626,6 +627,32 @@ class ScreensTest {
     @Test fun config() {
         show(base.copy(menu = Menu.CONFIG, settings = base.settings.copy(palette = WindowPalette.DUSK), message = "Adjust how this world behaves: touch, sound, motion and goals."))
         snap("08-config")
+    }
+
+    @Test fun keyboardSettings() {
+        val added = base.copy(keyboard = KeyboardStatus.CHOSEN)
+        show(added.copy(menu = Menu.CONFIG))
+        assertEquals(UiEvent.SetKeySound(false), flip("KEY SOUND", wasOn = true))
+        assertEquals(UiEvent.SetKeyBuzz(false), flip("KEY BUZZ", wasOn = true))
+        rule.onNodeWithText("CHANGE").performScrollTo()
+        snap("230-config-keyboard")
+        rule.onNodeWithText("CHANGE").performClick()
+        assertEquals(UiEvent.SetUpKeyboard, events.last())
+    }
+
+    @Test fun keyboardLooks() {
+        show(base.copy(menu = Menu.EQUIP, keyboard = KeyboardStatus.ADDED))
+        rule.onNodeWithText("WINDOW").performScrollTo()
+        snap("231-equip-keyboard")
+        rule.onNodeWithText("WINDOW").performClick()
+        assertEquals(UiEvent.SetKeyScene(false), events.last())
+    }
+
+    @Test fun withoutTheKeyboardOnlySetUpShows() {
+        show(base.copy(menu = Menu.CONFIG))
+        rule.onNodeWithText("KEY SOUND").assertDoesNotExist()
+        rule.onNodeWithText("SET UP").performScrollTo().performClick()
+        assertEquals(UiEvent.SetUpKeyboard, events.last())
     }
 
     // ---- Settings: EQUIP is what you see, CONFIG how it behaves ----

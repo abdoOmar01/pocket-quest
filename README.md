@@ -54,6 +54,10 @@ The moon in the sky has the shape of the real one that night:
 
 <img src="docs/screenshots/76-moon-phases.png" alt="The moon from new to full and back, in pixels">
 
+Its keyboard types English and Arabic in every app, over your scene:
+
+<img src="docs/screenshots/200-keys-english.png" width="49%" alt="The keyboard's English letters over the mountains at night"> <img src="docs/screenshots/202-keys-arabic.png" width="49%" alt="The keyboard's Arabic letters over the desert at noon">
+
 It works on its side too:
 
 <img src="docs/screenshots/19-landscape.png" alt="The home screen in landscape, in three columns">
@@ -68,6 +72,7 @@ It works on its side too:
 - **Notifications in 16-bit style**: swipe down to read, answer and dismiss them as letters.
 - **Music controls**: a bard shows the song that is playing.
 - **Pouches**: folders for your apps.
+- **A 16-bit keyboard for every app**, if you want it: English and Arabic, quiet blips, and your scene behind the keys.
 - **Fast app search**: swipe up and type; initials work too ("gm" finds Google Maps).
 - **Your colors**: six window colors, an optional CRT filter, and pixel or original icons.
 - **Five scenes**: peaks, sea, desert, forest and town, behind your windows and, if you like, on your lock screen.
@@ -78,7 +83,8 @@ It works on its side too:
 - **A Hijri date**, if you want one, under the ordinary date.
 - **Arabic in pixels**: Arabic names and messages have a pixel font of their own, drawn for this app.
 - **Chiptune sounds**, generated in code. They can be turned off.
-- **Private**: nothing goes online unless you turn on the weather, which sends only your rough location.
+- **Private**: nothing goes online unless you turn on the weather, which sends only your rough location. What you
+  type on the keyboard is never stored or sent.
 
 <details>
 <summary><b>Everything it does, menu by menu</b></summary>
@@ -123,6 +129,11 @@ It works on its side too:
   (for messages), the notification's own buttons and DISMISS; swiping it sideways also dismisses
   it, once the slot behind it turns gold. Swipe up on the title to close. Ongoing ones (navigation, downloads) are listed last. **ANDROID** opens the phone's own
   shade, with Wi-Fi and the rest. CONFIG > SWIPE DOWN > ANDROID gives the swipe back to it.
+- **KEYBOARD** (CONFIG, off until you set it up): 16-bit keys for every app. The globe switches between English and
+  Arabic; hold it for Android's list of keyboards. Tap shift for one capital, twice for caps lock. Hold a key for its
+  digit, accents or other forms, and the Arabic full stop for harakat. Two quick spaces make a full stop. Enter says what
+  the field does with it, such as SEND or FIND, and fields for numbers get a number pad. **KEY SOUND** and **KEY BUZZ** have
+  their own switches, and EQUIP > BACKDROP puts your scene or your window color behind the keys.
 - **Gestures**: swipe up for ITEMS, swipe left for PORTAL, swipe down for LETTERS (or, while GOLD is off, Android's notification shade), and (when turned on)
   double tap the sky to lock the phone. Tap TIME for the clock app, HP for the battery page.
 - **Less motion**: CONFIG > MOTION > LESS (or Android's "Remove animations", which AUTO follows)
@@ -178,6 +189,18 @@ On Android 13 and later the switch may be greyed out for the same reason as GOLD
 </details>
 
 <details>
+<summary><b>Turning on the keyboard</b></summary>
+
+Tap **SET UP** under CONFIG > KEYBOARD. A window says what the keyboard does with your typing; after **AGREE** the GUIDE leads to
+Android's list of keyboards. Switch on **Pocket Quest keyboard** there. Android warns that a keyboard may collect all
+the text you type: it says that about every keyboard you add, and this one doesn't. Go back to Pocket Quest and pick
+it from the list that opens.
+
+To go back to your old keyboard, hold the globe key, or tap **CHANGE** in the same place.
+
+</details>
+
+<details>
 <summary><b>Trying the newest debug build</b></summary>
 
 Every push builds a debug APK: open the latest green **Android** run in the
@@ -205,7 +228,9 @@ Nothing else leaves the phone. GOLD uses notification access
 to count unread notifications (in total, and per app for the badges on party members).
 LETTERS uses it to show them: what they say is read only while that window is open, kept in
 memory until it closes, and never stored. A reply goes to the app that sent the notification,
-which delivers it. BARD uses the same access to show the title and artist of the song that is
+which delivers it. The keyboard hands what you type to the app you type in; it stores none of it and
+sends none of it anywhere. To delete a character, and to know when a capital or a full stop is due, it looks at the
+text beside the cursor. BARD uses the same access to show the title and artist of the song that is
 playing, which are not stored. Widgets belong to their own apps, and those may go online. The
 calendar is read only for the next
 event's title and time.
@@ -244,6 +269,9 @@ event's title and time.
 - Android doesn't let apps read the wallpaper, so in PORTAL's opening it is uncovered block by
   block instead of being pixelated itself.
 - On short screens with large text BARD only shows in STATUS.
+- The keyboard has been tested only on the JVM so far, not on a phone. It suggests and corrects no words, and has no
+  emoji, voice or swipe typing; hold the globe key for another keyboard. Its scene stands still.
+- After a restart Android uses its own keyboard until the phone is unlocked for the first time.
 
 ## Build it yourself
 
@@ -279,7 +307,8 @@ app/src/main/java/com/pocketquest/launcher/
   widgets/                 hosts other apps' widgets for PORTAL
   wallpaper/               the scenery on the lock screen, live or as a picture
   pixel/                   icon pixelation, PORTAL's mosaic frames, hand-drawn sprites, icon cache
-  audio/                   chiptune generator and player
+  audio/                   chiptune generator and player, the buzz of a tap
+  keyboard/                the keyboard for every app: its layouts, typing, touch and looks
   ui/                      Compose: theme, windows, home screen, menus, PORTAL
 app/src/test/              unit tests, Robolectric screen and ViewModel tests
 mockup/                    Phase 1 HTML mockup (open mockup/index.html)
