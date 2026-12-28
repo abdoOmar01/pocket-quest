@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pocketquest.launcher.model.KeyLanguage
 import com.pocketquest.launcher.model.Land
 import com.pocketquest.launcher.model.LogEntry
 import com.pocketquest.launcher.model.Motion
@@ -48,6 +49,10 @@ class SettingsStore(private val context: Context) {
         val hijri = booleanPreferencesKey("hijri")
         val hijriOffset = intPreferencesKey("hijri_offset")
         val letters = booleanPreferencesKey("letters")
+        val keyLanguage = stringPreferencesKey("key_language")
+        val keySound = booleanPreferencesKey("key_sound")
+        val keyBuzz = booleanPreferencesKey("key_buzz")
+        val keyScene = booleanPreferencesKey("key_scene")
         val party = stringPreferencesKey("party")
         val hidden = stringPreferencesKey("hidden")
         val widgets = stringPreferencesKey("widgets")
@@ -101,6 +106,10 @@ class SettingsStore(private val context: Context) {
             hijri = this[Keys.hijri] ?: false,
             hijriOffset = Settings.clampHijriOffset(this[Keys.hijriOffset] ?: 0),
             letters = this[Keys.letters] ?: true,
+            keyLanguage = this[Keys.keyLanguage]?.let { name -> KeyLanguage.entries.firstOrNull { it.name == name } } ?: KeyLanguage.ENGLISH,
+            keySound = this[Keys.keySound] ?: true,
+            keyBuzz = this[Keys.keyBuzz] ?: true,
+            keyScene = this[Keys.keyScene] ?: true,
         ),
         party = this[Keys.party]?.let(::decodeKeys),
         launches = decodeCounts(this[Keys.launches].orEmpty()),
@@ -138,6 +147,10 @@ class SettingsStore(private val context: Context) {
             p[Keys.hijri] = next.hijri
             p[Keys.hijriOffset] = next.hijriOffset
             p[Keys.letters] = next.letters
+            p[Keys.keyLanguage] = next.keyLanguage.name
+            p[Keys.keySound] = next.keySound
+            p[Keys.keyBuzz] = next.keyBuzz
+            p[Keys.keyScene] = next.keyScene
         }
     }
 

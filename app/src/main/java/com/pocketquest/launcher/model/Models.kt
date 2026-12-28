@@ -114,6 +114,9 @@ enum class Motion(val label: String) {
     LESS("LESS"),
 }
 
+/** What the keyboard's letters are; its globe key goes to the next one. [label] is on the space bar. */
+enum class KeyLanguage(val label: String) { ENGLISH("English"), ARABIC("العربية") }
+
 data class Settings(
     val palette: WindowPalette = WindowPalette.AZURE,
     val crt: Boolean = true,
@@ -143,6 +146,14 @@ data class Settings(
     val hijri: Boolean = false,
     /** Days to move the Hijri date by, for places where the month starts by sighting the moon. */
     val hijriOffset: Int = 0,
+    /** The language the keyboard was last left in. */
+    val keyLanguage: KeyLanguage = KeyLanguage.ENGLISH,
+    /** Blips while typing on the keyboard. Its own switch: [sound] is for the launcher. */
+    val keySound: Boolean = true,
+    /** A short buzz for each key. */
+    val keyBuzz: Boolean = true,
+    /** The scene shows behind the keys; off, they sit on the window color. */
+    val keyScene: Boolean = true,
 ) {
     /** Whether to keep still, given Android's own "Remove animations" setting. */
     fun reduceMotion(system: Boolean): Boolean = when (motion) {
