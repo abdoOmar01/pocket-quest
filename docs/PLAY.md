@@ -27,7 +27,7 @@ offers a tool to send it encrypted). Then the APK from GitHub and the app from P
 either can update the other. If Google makes a new key, people who installed from GitHub have to uninstall first, and lose their
 party and levels. This can't be changed later without trouble, so do it before the first upload.
 
-Upload `pocket-quest-v0.10.0.aab` from the GitHub release. Not the APK.
+Upload `pocket-quest-v0.11.0.aab` from the GitHub release. Not the APK.
 
 ## 3. Store listing
 
@@ -90,6 +90,15 @@ What it is for: **app functionality**. To paste:
 4. Tap DOUBLE TAP LOCK again, then **AGREE**.
 5. Tap through the guide, switch the service on in Android's settings, and go back.
 6. Double tap the sky. The phone locks. Some phones stop recording there, so say in the form that this is the end.
+
+### Keyboard
+
+The app holds an input method, which Google has no form for that I know of. Nothing typed is collected, so it adds nothing to the Data
+safety table. If a reviewer asks:
+
+> The optional keyboard passes what the user types to the app they type in. It stores and logs none of it, keeps no word list and
+> sends none of it anywhere. The app's only network request is for the weather. A window in the app explains this and the
+> user has to tap AGREE before Android's keyboard settings open.
 
 ### Notification access
 

@@ -146,7 +146,7 @@ Command menus open as one large window over the top half; the dialogue box stays
 
 ## Consent
 
-Before Android is asked for any access (notifications, accessibility, location, activity, calendar), a window over the dimmed screen
+Before Android is asked for any access (notifications, accessibility, location, activity, calendar), and before the keyboard is added, a window over the dimmed screen
 says what it is for and where it goes (`model/Consent.kt`). NOT NOW and AGREE are equally wide; only AGREE is gold and only it
 is a yes. Back and Home mean no, and touches beside the window do nothing. The text scrolls on small screens, the buttons don't.
 
@@ -161,6 +161,27 @@ behaves (TOUCH, FEEL, GOALS, ABOUT). A new setting goes where its effect shows, 
 - While Pocket Quest is not the home app, a gold SET AS HOME APP button leads CONFIG; after that, ABOUT has it.
 - A gold arrow shows while a menu has more to scroll to: on the window's frame for below, in the gap
   under the title for above. ITEMS has its A–Z strip instead.
+
+- The rows of a KEYBOARD section, apart from the one that sets it up, only show once the keyboard is added.
+
+## Keyboard
+
+`keyboard/`, an Android input method. Four rows of ink keys in steel frames, each on a darker edge that it sinks into while pressed,
+gold then. Keys that type nothing are a shade lighter in a slate frame; Enter is gold. A frame like a window's runs along the top.
+
+- **Rows** are 6.2% of the screen's height, 42 to 54dp, and on their side 36 to 42dp. Above them is a strip of 42dp (12dp on its side), free
+  for the bubble of the first row. The keys are never wider than 640dp together.
+- **Letters**: Press Start 2P at 14sp, or less where that wouldn't fit. Arabic letters get as big as lets the widest (17 pixels) and
+  the deepest (19 rows) fit. The small sign in the corner of a key is its digit, which holding types.
+- **Pages**: QWERTY in 10 columns, Arabic in 11 (لا has a key, ؤ أ إ آ ئ are behind و ا ي), two of symbols, and pads for numbers, phone
+  numbers and dates. The keys are in the same places on a phone set to Arabic. Brackets type what they look like in Arabic text.
+- **Touch** (`BoardTouch.kt`): the board is one surface without gaps. A key types when the finger lifts, or at once when the next
+  finger lands. A finger that slips slides over to the next letter; sliding off another key takes it back. Holding opens the choices
+  after 350 ms, the first one above the finger, the rest towards the middle of the board, in two rows from seven on. Delete repeats 20
+  times a second after 400 ms.
+- **Backdrop** (EQUIP): the scene as it is now, still, in blocks of whole screen pixels, so big that the hills and the sun or moon
+  clear the first row. Or the window color.
+- **Passwords** get no bubble, no automatic capitals and no full stop from two spaces.
 
 ## PORTAL
 
@@ -207,6 +228,7 @@ Generated square-wave sequences, no audio files:
 | cancel | 520 for 0.06, 330 for 0.09 |
 | cast | 784, 988, 1319 for 0.05 each, 1568 for 0.1 |
 | boot | 523, 659, 784 for 0.08 each, 1047 for 0.18 |
+| key | 740 for 0.025; space 494, delete 392 for 0.03; Enter 659 for 0.03, 988 for 0.05. All at two fifths of the loudness |
 | warp | 262 up to 1568 in 9 steps of 0.055, 2093 for 0.2 |
 | unwarp | 1568 down to 330 in 8 steps of 0.055, 262 for 0.16 |
 
