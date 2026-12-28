@@ -14,7 +14,7 @@ class Typist(private val connection: () -> InputConnection?) {
     /** When the last space was typed, if nothing came after it. */
     private var spacedAt = 0L
 
-    /** Forget the last space: another field, or the cursor went elsewhere. */
+    /** Another field: forget the last space. */
     fun reset() {
         spacedAt = 0
     }

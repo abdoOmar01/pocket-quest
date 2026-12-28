@@ -344,6 +344,29 @@ class KeyboardBoardTest {
         assertEquals(listOf(Press.Shift, Press.Type("a")), pressed)
     }
 
+    /** The strip of sky above the keys, where the bubbles of the first row go. */
+    private fun sky(): Bitmap {
+        val view = rule.activity.window.decorView
+        val all = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(all))
+        val top = rule.onNodeWithTag("board").fetchSemanticsNode().boundsInRoot.top.toInt()
+        return Bitmap.createBitmap(all, 0, top, all.width, (30 * rule.density.density).toInt())
+    }
+
+    @Test fun `passwords are never shown big above the key`() {
+        show(KeyboardState(Field.of(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, 0)))
+        val empty = sky()
+        fingers { down(at("w")) }
+        assertTrue(empty.sameAs(sky()))
+        fingers { up() }
+        // An ordinary field does show it.
+        state = KeyboardState()
+        rule.waitForIdle()
+        fingers { down(at("w")) }
+        assertFalse(empty.sameAs(sky()))
+        fingers { up() }
+    }
+
     // ---- TalkBack ----
 
     private fun node(name: String) = rule.onNodeWithContentDescription(name)

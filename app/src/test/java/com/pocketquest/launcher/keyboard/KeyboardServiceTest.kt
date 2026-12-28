@@ -17,9 +17,11 @@ import com.pocketquest.launcher.data.SettingsStore
 import com.pocketquest.launcher.model.KeyLanguage
 import com.pocketquest.launcher.model.KeyboardStatus
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -56,6 +58,30 @@ class KeyboardServiceTest {
         }
     }
 
+    // The settings outlive a test.
+    @Before fun startInEnglish() = runBlocking { SettingsStore(app).update { it.copy(keyLanguage = KeyLanguage.ENGLISH, keyScene = false) } }
+    @After fun leaveDefaults() = runBlocking { SettingsStore(app).update { it.copy(keyLanguage = KeyLanguage.ENGLISH, keyScene = true) } }
+
+    @Test fun `settings that load after the field opens leave its capital alone`() {
+        val keyboard = controller.create().get()
+        keyboard.show(sentences)
+        assertTrue(keyboard.state.raised)
+        until("settings") { !keyboard.settings.keyScene }
+        assertTrue(keyboard.state.raised)
+        controller.destroy()
+    }
+
+    @Test fun `settings that load after a tap on the globe leave the language alone`() {
+        val keyboard = controller.create().get()
+        keyboard.show(sentences)
+        keyboard.press(Press.Language)
+        until("settings") { !keyboard.settings.keyScene }
+        assertEquals(KeyLanguage.ARABIC, keyboard.state.language)
+        keyboard.show(sentences)
+        assertEquals(KeyLanguage.ARABIC, keyboard.state.language)
+        controller.destroy()
+    }
+
     @Test fun `it writes with capitals and full stops, and rests when hidden`() {
         val keyboard = controller.create().get()
         assertTrue(keyboard.onCreateInputView() is ComposeView)
@@ -79,7 +105,6 @@ class KeyboardServiceTest {
 
     @Test fun `it comes back in the language it was left in, but not after an email address`() {
         val store = SettingsStore(app)
-        runBlocking { store.update { it.copy(keyLanguage = KeyLanguage.ENGLISH) } }
         val keyboard = controller.create().get()
         keyboard.show(sentences)
         keyboard.press(Press.Language)

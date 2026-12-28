@@ -27,6 +27,7 @@ import com.pocketquest.launcher.audio.Buzzer
 import com.pocketquest.launcher.audio.ChipSynth
 import com.pocketquest.launcher.audio.Sfx
 import com.pocketquest.launcher.data.SettingsStore
+import com.pocketquest.launcher.model.KeyLanguage
 import com.pocketquest.launcher.model.KeyboardStatus
 import com.pocketquest.launcher.model.Settings
 import com.pocketquest.launcher.model.Weather
@@ -52,7 +53,11 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
 
     internal var state by mutableStateOf(KeyboardState())
         private set
-    private var settings by mutableStateOf(Settings())
+    internal var settings by mutableStateOf(Settings())
+        private set
+
+    /** What ordinary fields are written in. Only the keyboard changes it, so it is read once. */
+    private var language: KeyLanguage? = null
 
     /** The last report the launcher saved. The keyboard never asks for one. */
     private var weather by mutableStateOf<Weather?>(null)
@@ -66,11 +71,12 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
         super.onCreate()
         registry.currentState = Lifecycle.State.CREATED
         lifecycleScope.launch {
-            var first = true
             store.snapshots.collect { saved ->
-                // The language is ours while a field is open; what comes back is only what was saved here.
-                if (first) state = state.open(state.field, saved.settings.keyLanguage, again = false)
-                first = false
+                // This may come after a field was opened, and even after a tap on the globe, which then wins.
+                if (language == null) {
+                    language = saved.settings.keyLanguage
+                    if (!state.field.latin) state = state.copy(language = saved.settings.keyLanguage)
+                }
                 settings = saved.settings
                 weather = saved.weather
             }
@@ -90,7 +96,10 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
         }
         return ComposeView(this).apply {
             setContent {
-                val view = remember(settings, weather, minute) { if (settings.keyScene) viewNow(settings, weather) else null }
+                // Only what the scenery depends on: painting it anew for every setting would take long.
+                val view = settings.let { s ->
+                    remember(s.keyScene, s.land, s.sky, s.weather, weather, minute) { if (s.keyScene) viewNow(s, weather) else null }
+                }
                 KeyboardBoard(state, settings.palette, view, this@KeyboardService)
             }
         }
@@ -103,7 +112,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
         super.onStartInputView(info, restarting)
         val field = Field.of(info.inputType, info.imeOptions, info.actionId.takeIf { info.actionLabel != null })
         typist.reset()
-        state = state.open(field, settings.keyLanguage, restarting).auto(typist.wantsCapital(field))
+        state = state.open(field, language ?: settings.keyLanguage, restarting).auto(typist.wantsCapital(field))
         minute = minuteNow()
         open = true
         registry.currentState = Lifecycle.State.RESUMED
@@ -171,9 +180,9 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
     }
 
     private fun saveLanguage() {
-        val language = state.language
-        settings = settings.copy(keyLanguage = language)
-        lifecycleScope.launch { store.update { it.copy(keyLanguage = language) } }
+        val picked = state.language
+        language = picked
+        lifecycleScope.launch { store.update { it.copy(keyLanguage = picked) } }
     }
 
     override fun pickKeyboard() {
