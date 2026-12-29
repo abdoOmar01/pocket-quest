@@ -16,10 +16,6 @@ object EmojiArt {
     private const val SOURCE_SIZE = 108
     private const val MOST_BYTES = 4 * 1024 * 1024
 
-    /** The two darkest colors of [PixelArt.PALETTE], and a light gray from it. */
-    private val DARK = PixelArt.PALETTE.take(2)
-    private val LIGHT = PixelArt.PALETTE[3]
-
     private val memory = object : LruCache<String, ImageBitmap>(MOST_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
@@ -52,9 +48,8 @@ object EmojiArt {
         val argb = IntArray(SOURCE_SIZE * SOURCE_SIZE)
         source.getPixels(argb, 0, SOURCE_SIZE, 0, 0, SOURCE_SIZE, SOURCE_SIZE)
         val grid = PixelArt.GRID
-        val pixels = PixelArt.pad(PixelArt.quantize(PixelArt.downsample(argb, SOURCE_SIZE, SOURCE_SIZE, grid - 2)), grid - 2, grid)
-        // Like an app icon's, the outline is ink. But so are the keys: around the black heart it has to be light.
-        val dark = pixels.all { it == 0 || it in DARK }
-        return createBitmap(grid, grid).apply { setPixels(PixelArt.outline(pixels, grid, if (dark) LIGHT else PixelArt.INK), 0, grid, 0, 0, grid, grid) }
+        // An app icon's outline is ink. But so are the keys: around emoji it is a shade of the color beside it.
+        val pixels = PixelArt.pixelate(argb, SOURCE_SIZE, SOURCE_SIZE, PixelArt.frame(argb, SOURCE_SIZE, SOURCE_SIZE), PixelArt::rim)
+        return createBitmap(grid, grid).apply { setPixels(pixels, 0, grid, 0, 0, grid, grid) }
     }
 }
