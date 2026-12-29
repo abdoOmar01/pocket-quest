@@ -274,7 +274,7 @@ event's title and time.
 - Android doesn't let apps read the wallpaper, so in PORTAL's opening it is uncovered block by
   block instead of being pixelated itself.
 - On short screens with large text BARD only shows in STATUS.
-- The keyboard has been tested only on the JVM so far, not on a phone. It suggests and corrects no words, and has no
+- Outside the JVM tests, the keyboard has been tried on one phone so far. It suggests and corrects no words, and has no
   voice or swipe typing; hold the globe key for another keyboard. Its scene stands still.
 - After a restart Android uses its own keyboard until the phone is unlocked for the first time.
 
