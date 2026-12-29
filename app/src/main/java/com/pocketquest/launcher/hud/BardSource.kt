@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.callbackFlow
 
 /**
  * BARD: the song that is playing. Android tells it to apps with notification access, which
- * the player gives for GOLD. Only the title, artist and state are read; nothing is kept.
+ * the player gives for LETTERS. Only the title, artist and state are read; nothing is kept.
  */
 class BardSource(private val context: Context) {
     /** The player [songs] last reported, which the buttons speak to. */

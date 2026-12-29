@@ -216,7 +216,7 @@ private fun ColumnScope.PortraitHome(state: UiState, onEvent: (UiEvent) -> Unit,
         PartyWindow(state, onEvent, Modifier.weight(1f).fillMaxHeight())
         Column(Modifier.width(128.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CommandWindow(state.menu, palette, m.commandRow, onEvent)
-            GoldWindow(state.hud.gold, palette) { onEvent(UiEvent.TapGold) }
+            LettersWindow(state.hud.gold, palette) { onEvent(UiEvent.TapGold) }
             TimeWindow(state.settings, Modifier.weight(1f)) { onEvent(UiEvent.TapTime) }
         }
     }
@@ -249,7 +249,7 @@ private fun ColumnScope.PortraitHome(state: UiState, onEvent: (UiEvent) -> Unit,
 }
 
 /**
- * Party and dialogue on the left; commands and GOLD in the middle; TIME, HUD and the next
+ * Party and dialogue on the left; commands and LETTERS in the middle; TIME, HUD and the next
  * quest on the right. Menus and the long-press window take the place of the two right
  * columns, so the party stays in view, as in an RPG's menu screen.
  */
@@ -285,7 +285,7 @@ private fun LandscapeHome(state: UiState, onEvent: (UiEvent) -> Unit) {
             else -> Row(right, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(0.5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CommandWindow(state.menu, palette, rowHeight = null, onEvent = onEvent, modifier = Modifier.weight(1f))
-                    GoldWindow(state.hud.gold, palette) { onEvent(UiEvent.TapGold) }
+                    LettersWindow(state.hud.gold, palette) { onEvent(UiEvent.TapGold) }
                 }
                 Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TimeWindow(state.settings, Modifier) { onEvent(UiEvent.TapTime) }
@@ -520,7 +520,7 @@ private fun CommandRow(name: String, selected: Boolean, modifier: Modifier, onTa
 }
 
 @Composable
-private fun GoldWindow(gold: Int?, palette: WindowPalette, onTap: () -> Unit) {
+private fun LettersWindow(gold: Int?, palette: WindowPalette, onTap: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -530,8 +530,8 @@ private fun GoldWindow(gold: Int?, palette: WindowPalette, onTap: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Txt("GOLD", Retro.label(9.sp, Retro.Gold))
-            SpriteImage(Sprites.coin, Modifier.size(15.dp).alpha(if (gold == null) 0.4f else 1f))
+            Txt("LETTERS", Retro.label(9.sp, Retro.Gold), maxLines = 1)
+            SpriteImage(Sprites.envelope, Modifier.size(15.dp).alpha(if (gold == null) 0.4f else 1f))
         }
         if (gold == null) {
             Txt("OFF", Retro.label(12.sp))

@@ -743,7 +743,7 @@ private fun ColumnScope.StatusMenu(state: UiState, onEvent: (UiEvent) -> Unit) {
             StepsState.NoSensor -> StatCard("XP", "--", "No sensor", Modifier.weight(1f), spoken = "No step sensor") { onEvent(UiEvent.TapSteps) }
         }
         val off = hud.gold == null
-        StatCard("GOLD", if (off) "OFF" else hud.gold.toString(), if (off) "Tap to start" else "Unread", Modifier.weight(1f)) { onEvent(UiEvent.TapGold) }
+        StatCard("LETTERS", if (off) "OFF" else hud.gold.toString(), if (off) "Tap to start" else "Unread", Modifier.weight(1f)) { onEvent(UiEvent.TapGold) }
     }
     if (state.settings.bard) {
         val song = hud.bard
@@ -798,7 +798,7 @@ private fun StatCard(
         modifier.inset().retroClick("$label: $value. $spoken", onClick = onTap).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Txt(label, Retro.label(9.sp, Retro.Gold))
+        Txt(label, Retro.label(9.sp, Retro.Gold), maxLines = 1, shrinkToFit = true)
         Txt(value, Retro.label(13.sp), maxLines = 1, shrinkToFit = true)
         Txt(sub, Retro.body(18.sp, Retro.Mist), maxLines = 1, shrinkToFit = true)
         if (bar != null) PixelBar(bar, barColor, Modifier.fillMaxWidth(), height = 8.dp) else Spacer(Modifier.height(8.dp))

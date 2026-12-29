@@ -798,6 +798,7 @@ class ScreensTest {
         RuntimeEnvironment.setQualifiers("w360dp-h700dp-xhdpi")
         RuntimeEnvironment.setFontScale(1.3f)
         show(base.copy(menu = Menu.STATUS, hud = base.hud.copy(steps = StepsState.NeedsPermission, gold = null)))
+        rule.onNodeWithText("LETTERS").assertIsDisplayed()
         snap("114-status-large-text")
     }
 
@@ -1380,8 +1381,22 @@ class ScreensTest {
 
     @Test fun lettersIsNotAmongTheCommands() {
         show(base)
-        rule.onNodeWithText("LETTERS").assertDoesNotExist()
-        rule.onNodeWithText("CONFIG").assertIsDisplayed()
+        rule.onNode(clickLabelled("Open letters")).assertDoesNotExist()
+        rule.onNode(clickLabelled("Open config")).assertIsDisplayed()
+    }
+
+    /** The box and the menu it opens go by one name, also before notification access. */
+    @Test fun theUnreadBoxIsCalledLetters() {
+        show(base)
+        rule.onNodeWithText("LETTERS").assertIsDisplayed()
+        rule.onNodeWithText("GOLD").assertDoesNotExist()
+    }
+
+    @Test fun theUnreadBoxIsCalledLettersWhileItIsOff() {
+        show(base.copy(hud = base.hud.copy(gold = null)))
+        rule.onNodeWithText("LETTERS").performClick()
+        rule.onNodeWithText("GOLD").assertDoesNotExist()
+        assertEquals(listOf<UiEvent>(UiEvent.TapGold), events)
     }
 
     @Test fun portalOpensByCommandAndBySwipingLeft() {
