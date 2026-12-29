@@ -312,6 +312,25 @@ class LauncherViewModelTest {
         again.waitFor("settings") { it.settings.hiddenParts == setOf(HomePart.GUIDE, HomePart.QUEST) }
     }
 
+    /** Every save is read back a moment later. By then the player may be several changes further. */
+    @Test fun `quick changes are never undone by an earlier save`() {
+        val vm = fullVm()
+        finishSaves()
+        vm.waitFor("everything shown") { it.settings.hiddenParts.isEmpty() }
+        val seen = mutableListOf<Set<HomePart>>()
+        val watching = CoroutineScope(Dispatchers.Unconfined).launch { vm.state.collect { if (seen.lastOrNull() != it.settings.hiddenParts) seen += it.settings.hiddenParts } }
+        val maps = AppEntry("com.example.maps/Main#0", "Maps", "com.example.maps", "Main", 0)
+        val parts = HomePart.entries
+        parts.forEach { vm.onEvent(UiEvent.ShowPart(it, false)) }
+        vm.onEvent(UiEvent.Act(ItemAction.HIDE, maps))
+        finishSaves()
+        shadowOf(Looper.getMainLooper()).idle()
+        watching.cancel()
+        assertEquals("one more hidden at a time", (0..parts.size).map { parts.take(it).toSet() }, seen)
+        assertEquals(setOf(maps.key), vm.state.value.hidden)
+        vm.onEvent(UiEvent.Act(ItemAction.UNHIDE, maps)) // the saved settings are shared by all tests
+    }
+
     @Test fun `a hidden guide keeps quiet about what can be seen, and speaks about the rest`() {
         val vm = quietVm()
         for (seen in listOf(UiEvent.OpenMenu(Menu.EQUIP), UiEvent.SetCrt(false), UiEvent.ShowPart(HomePart.QUEST, false), UiEvent.OpenMenu(Menu.MAGIC), UiEvent.Back)) {

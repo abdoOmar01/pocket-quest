@@ -114,6 +114,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Every saved party key, including members past the current party size. */
     private var savedParty: List<String> = emptyList()
 
+    /** How many of the player's changes are still being saved. What is read back meanwhile is older than what shows. */
+    private val saving = MutableStateFlow(0)
+
     /** Party slot that was tapped once and will launch on the next tap. */
     private var armedSlot = -1
     private var showingGreeting = true
@@ -167,7 +170,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     init {
         val installed = apps.changes().map { apps.load() }.flowOn(Dispatchers.IO)
         viewModelScope.launch {
-            combine(installed, store.snapshots) { list, snap -> list to snap }.collect { (raw, snap) ->
+            combine(installed, store.snapshots, saving) { list, snap, _ -> list to snap }.collect { (raw, snap) ->
+                // The last save to finish brings the newest snapshot here again.
+                if (saving.value > 0 && !_state.value.loading) return@collect
                 val list = raw.map { it.copy(launches = snap.launches[it.key] ?: 0) }
                 val byKey = list.associateBy { it.key }
                 val partyKeys = snap.party ?: withContext(Dispatchers.IO) { apps.defaultParty(list) }.also { store.saveParty(it) }
@@ -685,12 +690,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun savePartyKeys(keys: List<String>) {
         savedParty = keys
-        viewModelScope.launch { store.saveParty(keys) }
+        save { store.saveParty(keys) }
     }
 
     private fun saveHidden(keys: Set<String>) {
         _state.update { it.copy(hidden = keys, showHidden = it.showHidden && keys.isNotEmpty()) }
-        viewModelScope.launch { store.saveHidden(keys) }
+        save { store.saveHidden(keys) }
     }
 
     private fun toggleShowHidden() {
@@ -1474,11 +1479,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // ---- Helpers --------------------------------------------------------------------------
 
+    /** Saves a change that already shows. */
+    private fun save(change: suspend () -> Unit) {
+        saving.value++
+        viewModelScope.launch {
+            try {
+                change()
+            } finally {
+                saving.value--
+            }
+        }
+    }
+
     /** Most changes can be seen where they are made, so the guide's word on them is [quiet]. */
     private fun changeSettings(message: String, quiet: Boolean = true, transform: (Settings) -> Settings) {
         val next = transform(_state.value.settings)
         _state.update { it.copy(settings = next) }
-        viewModelScope.launch { store.update(transform) }
+        save { store.update(transform) }
         if (next.sound) sfx(Sfx.SELECT, settings = next)
         say(message, quiet = quiet)
     }
