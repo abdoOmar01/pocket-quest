@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-<a href="https://github.com/abdoOmar01/retro-launcher/releases/latest"><img src="https://img.shields.io/github/v/release/abdoOmar01/retro-launcher?label=release&color=F8D030" alt="Latest release"></a>
+<a href="https://github.com/abdoOmar01/pocket-quest/releases/latest"><img src="https://img.shields.io/github/v/release/abdoOmar01/pocket-quest?label=release&color=F8D030" alt="Latest release"></a>
 <img src="https://img.shields.io/badge/Android-8.0%2B-40C060" alt="Android 8.0 or newer">
-<a href="https://github.com/abdoOmar01/retro-launcher/actions/workflows/android.yml"><img src="https://github.com/abdoOmar01/retro-launcher/actions/workflows/android.yml/badge.svg?branch=main" alt="Build status"></a>
+<a href="https://github.com/abdoOmar01/pocket-quest/actions/workflows/android.yml"><img src="https://github.com/abdoOmar01/pocket-quest/actions/workflows/android.yml/badge.svg?branch=main" alt="Build status"></a>
 </p>
 
 # Pocket Quest
@@ -14,7 +14,7 @@ An Android home-screen launcher that turns your phone into a 16-bit RPG pause me
 Your favorite apps are your **party**, the app drawer is your **ITEMS** bag, quick actions
 are **MAGIC**, and battery, steps and notifications show up as **HP**, **XP** and **GOLD**.
 
-**[Download the latest APK](https://github.com/abdoOmar01/retro-launcher/releases/latest)** · [How to install](#install)
+**[Download the latest APK](https://github.com/abdoOmar01/pocket-quest/releases/latest)** · [How to install](#install)
 
 ## Screenshots
 
@@ -152,7 +152,7 @@ It works on its side too:
 
 Needs Android 8.0 or newer.
 
-1. On your phone, open the **[latest release](https://github.com/abdoOmar01/retro-launcher/releases/latest)** and
+1. On your phone, open the **[latest release](https://github.com/abdoOmar01/pocket-quest/releases/latest)** and
    download the `.apk` file.
 2. Open it and allow installing from that source if Android asks. Play Protect may warn about
    it or block it, because it is an app from a file that asks for notification access. That is
@@ -204,7 +204,7 @@ To go back to your old keyboard, hold the globe key, or tap **CHANGE** in the sa
 <summary><b>Trying the newest debug build</b></summary>
 
 Every push builds a debug APK: open the latest green **Android** run in the
-[Actions tab](https://github.com/abdoOmar01/retro-launcher/actions/workflows/android.yml) and download
+[Actions tab](https://github.com/abdoOmar01/pocket-quest/actions/workflows/android.yml) and download
 **pocket-quest-debug-apk** (you need to be signed in to GitHub). It installs as
 **Pocket Quest (debug)**, beside the release build.
 
@@ -212,7 +212,7 @@ Every push builds a debug APK: open the latest green **Android** run in the
 
 ## Privacy
 
-The full [privacy policy](https://abdoomar01.github.io/retro-launcher/privacy.html) is also under CONFIG > ABOUT. Before each
+The full [privacy policy](https://abdoomar01.github.io/pocket-quest/privacy.html) is also under CONFIG > ABOUT. Before each
 access the app says what it is for and asks you to agree.
 
 Pocket Quest goes online for one thing only: the weather, which is off until you turn it on in

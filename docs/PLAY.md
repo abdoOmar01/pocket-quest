@@ -11,7 +11,7 @@ often, so compare each answer with the page linked beside it before you send it.
 
 - **The privacy policy must be online.** In this repository: Settings > Pages > Source > **GitHub Actions**, then run
   the **Website** workflow from the Actions tab (it also runs when `site/` changes on `main`). Check that
-  <https://abdoomar01.github.io/retro-launcher/privacy.html> opens.
+  <https://abdoomar01.github.io/pocket-quest/privacy.html> opens.
 - **Developer account.** Google asks for a one-time fee and proof of who you are, and shows a developer name and email
   address on the store page. Consider an address made for this.
 - **Testers.** A personal account made after 13 November 2023 must run a closed test with at least 12 testers, opted in for 14
@@ -34,7 +34,7 @@ Upload `pocket-quest-v0.11.0.aab` from the GitHub release. Not the APK.
 Text: [store/listing.md](../store/listing.md). Pictures: the PNG files in [store/](../store).
 [Google's sizes](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)
 
-Category **Personalization**. Privacy policy: `https://abdoomar01.github.io/retro-launcher/privacy.html`
+Category **Personalization**. Privacy policy: `https://abdoomar01.github.io/pocket-quest/privacy.html`
 
 ## 4. App content (Policy and programs > App content)
 
