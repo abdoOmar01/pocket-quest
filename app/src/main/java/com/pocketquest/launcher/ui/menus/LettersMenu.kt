@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,6 +64,7 @@ import com.pocketquest.launcher.model.letterAge
 import com.pocketquest.launcher.pixel.Sprites
 import com.pocketquest.launcher.ui.components.AppIcon
 import com.pocketquest.launcher.ui.components.BardRow
+import com.pocketquest.launcher.ui.components.FilledRows
 import com.pocketquest.launcher.ui.components.PixelBar
 import com.pocketquest.launcher.ui.components.PixelField
 import com.pocketquest.launcher.ui.components.RetroButton
@@ -353,15 +352,10 @@ private fun LetterText(letter: Letter, state: UiState, now: Long, unfolded: Bool
     }
 }
 
-/** OPEN, REPLY, the notification's own buttons and DISMISS, on as many lines as they need. */
-@OptIn(ExperimentalLayoutApi::class)
+/** OPEN, REPLY, the notification's own buttons and DISMISS, on as many lines as they need, each from edge to edge. */
 @Composable
 private fun LetterActions(letter: Letter, onEvent: (UiEvent) -> Unit, onDismiss: () -> Unit) {
-    FlowRow(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+    FilledRows(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
         if (letter.canOpen) RetroButton("OPEN", size = 8.sp) { onEvent(UiEvent.OpenLetter(letter.key)) }
         if (letter.canReply) RetroButton("REPLY", size = 8.sp) { onEvent(UiEvent.StartReply(letter.key)) }
         letter.actions.forEach { action ->
