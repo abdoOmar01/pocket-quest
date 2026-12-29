@@ -417,6 +417,9 @@ sealed interface UiEvent {
 
     /** A finger held on the home screen, away from any window. */
     data object HoldSky : UiEvent
+
+    /** The finger that holds the sky has slid to another command; the list shows which, this only plays the blip. */
+    data object PointCommand : UiEvent
     data class ShowPart(val part: HomePart, val on: Boolean) : UiEvent
     data class SetMotion(val motion: Motion) : UiEvent
 

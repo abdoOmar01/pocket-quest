@@ -53,10 +53,10 @@ enum class Roll(internal val steps: Int, internal val openMillis: Int, internal 
 /**
  * Shows [window] while there is something to show ([now]). It opens in hard steps and takes taps from
  * the start. For the moment it takes to close, it shows what it showed last, takes no taps and says
- * nothing to TalkBack; then that is forgotten.
+ * nothing to TalkBack; then that is forgotten. One that opens from its [Roll.MIDDLE] can do so from another height, from 0 to 1.
  */
 @Composable
-fun <T : Any> StepWindow(now: T?, roll: (T) -> Roll, modifier: Modifier = Modifier, window: @Composable (T) -> Unit) {
+fun <T : Any> StepWindow(now: T?, roll: (T) -> Roll, modifier: Modifier = Modifier, from: () -> Float = { 0.5f }, window: @Composable (T) -> Unit) {
     val still = calm()
     val open = remember { Animatable(0f) }
     var last by remember { mutableStateOf<T?>(null) }
@@ -68,7 +68,7 @@ fun <T : Any> StepWindow(now: T?, roll: (T) -> Roll, modifier: Modifier = Modifi
         if (now == null) last = null
     }
     val shown = now ?: last?.takeIf { !still } ?: return
-    Box(modifier.unrolled(roll(shown)) { if (still) 1f else open.value }) {
+    Box(modifier.unrolled(roll(shown), from) { if (still) 1f else open.value }) {
         Box(if (now == null) Modifier.clearAndSetSemantics { } else Modifier) { window(shown) }
         if (now == null) Box(Modifier.matchParentSize().blockTouches())
     }
@@ -83,7 +83,7 @@ fun Modifier.opening(roll: Roll): Modifier {
     return unrolled(roll) { if (still) 1f else open.value }
 }
 
-private fun Modifier.unrolled(roll: Roll, part: () -> Float): Modifier = drawWithContent {
+private fun Modifier.unrolled(roll: Roll, middle: () -> Float = { 0.5f }, part: () -> Float): Modifier = drawWithContent {
     val open = inSteps(roll.steps).transform(part())
     if (open >= 1f) {
         drawContent()
@@ -94,13 +94,15 @@ private fun Modifier.unrolled(roll: Roll, part: () -> Float): Modifier = drawWit
         translate(top = (size.height + 48.dp.toPx()) * (1 - open)) { this@drawWithContent.drawContent() }
         return@drawWithContent
     }
-    val from = if (roll == Roll.CURTAIN) 0f else size.height / 2 * (1 - open)
-    val to = if (roll == Roll.CURTAIN) size.height * open else size.height - from
+    val start = if (roll == Roll.CURTAIN) 0f else middle()
+    val from = size.height * start * (1 - open)
+    val to = from + size.height * open
     // Room for the window's own shadow beside it.
     val beside = 8.dp.toPx()
     clipRect(-beside, from, size.width + beside, to) { this@drawWithContent.drawContent() }
-    if (roll != Roll.CURTAIN) rod(from)
-    rod(to)
+    // An edge that stays where it is has its own frame already.
+    if (start > 0f) rod(from)
+    if (start < 1f) rod(to)
 }
 
 /** The edge of a window that is not all there yet: a bar in the colors of its frame. */

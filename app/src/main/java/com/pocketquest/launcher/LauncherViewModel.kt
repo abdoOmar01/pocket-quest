@@ -409,6 +409,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is UiEvent.SetDoubleTapLock -> setDoubleTapLock(event.on)
             UiEvent.DoubleTapHome -> doubleTapHome()
             UiEvent.HoldSky -> holdSky()
+            UiEvent.PointCommand -> sfx(Sfx.BLIP, haptic = true)
             is UiEvent.ShowPart -> showPart(event.part, event.on)
             is UiEvent.SetBard -> {
                 changeSettings(if (event.on) "A bard sings of what is playing." else "The bard takes a rest.") { it.copy(bard = event.on) }

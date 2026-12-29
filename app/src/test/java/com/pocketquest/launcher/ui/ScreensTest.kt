@@ -52,10 +52,14 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.pocketquest.launcher.R
 import com.pocketquest.launcher.model.Bard
 import com.pocketquest.launcher.model.Consent
 import com.pocketquest.launcher.model.Hijri
+import com.pocketquest.launcher.model.HomePart
 import com.pocketquest.launcher.model.KeyboardStatus
 import com.pocketquest.launcher.model.Land
 import com.pocketquest.launcher.model.Letter
@@ -809,6 +813,49 @@ class ScreensTest {
         rule.onNodeWithText("REMOVE").assertExists()
         rule.onNodeWithText("HIDE").assertExists()
         snap("09-long-press")
+    }
+
+    @Test fun aTapBesideAnAppsWindowClosesIt() {
+        show(base.copy(actionTarget = Fixtures.app("Camera"), partyCursor = 2))
+        rule.onNodeWithText("NEXT QUEST").assertDoesNotExist() // TalkBack skips what is behind
+        rule.onRoot().performTouchInput { click(Offset(width / 2f, 200f)) }
+        assertEquals(listOf<UiEvent>(UiEvent.Back), events)
+    }
+
+    @Test fun aTapBesideAnAppsWindowOverAMenuClosesOnlyThat() {
+        show(base.copy(menu = Menu.ITEMS, actionTarget = Fixtures.app("Camera"), itemCursor = "app.Camera"))
+        snap("09-long-press-items")
+        rule.onRoot().performTouchInput { click(Offset(width / 2f, 300f)) }
+        assertEquals(listOf<UiEvent>(UiEvent.Back), events)
+    }
+
+    @Test fun theSkyClosesAnAppsWindowOnItsSide() {
+        RuntimeEnvironment.setQualifiers("w844dp-h390dp-land-xhdpi")
+        val settings = base.settings.copy(hiddenParts = setOf(HomePart.QUEST, HomePart.HUD))
+        show(base.copy(actionTarget = Fixtures.app("Camera"), partyCursor = 2, settings = settings))
+        snap("09-long-press-landscape")
+        rule.onRoot().performTouchInput { click(Offset(width / 2f, 6f)) }
+        assertEquals(listOf<UiEvent>(UiEvent.Back), events)
+    }
+
+    /** A camera cutout at the left and a navigation bar at the right, as on a phone on its side. */
+    @Test fun windowsStayClearOfTheCutout() {
+        RuntimeEnvironment.setQualifiers("w844dp-h390dp-land-xhdpi")
+        show(base)
+        rule.runOnUiThread {
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(100, 0, 0, 0))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 90, 0))
+                .build()
+            val content = rule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            ViewCompat.dispatchApplyWindowInsets(content, insets)
+        }
+        rule.waitForIdle()
+        val party = rule.onNodeWithContentDescription("Party").fetchSemanticsNode().boundsInRoot
+        assertTrue("$party", party.left >= 100)
+        val quest = rule.onNodeWithText("NEXT QUEST").fetchSemanticsNode().boundsInRoot
+        assertTrue("$quest", quest.right <= rule.onRoot().fetchSemanticsNode().boundsInRoot.right - 90)
+        snap("101-cutout-landscape")
     }
 
     @Test fun launching() {
