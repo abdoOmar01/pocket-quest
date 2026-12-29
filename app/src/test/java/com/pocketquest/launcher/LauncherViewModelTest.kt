@@ -501,7 +501,7 @@ class LauncherViewModelTest {
         assertEquals("This phone has no live wallpapers. Try STILL.", vm.state.value.message)
     }
 
-    @Test fun `GOLD guide pages through the unlock steps, then opens the settings`() {
+    @Test fun `the guide to LETTERS pages through the unlock steps, then opens the settings`() {
         val vm = newVm()
         vm.waitFor("loading") { !it.loading }
         val effects = mutableListOf<Effect>()
@@ -964,7 +964,7 @@ class LauncherViewModelTest {
     private fun openLetters(vararg titles: String): Pair<LauncherViewModel, List<String>> {
         val keys = mail(*titles)
         val vm = newVm()
-        vm.waitFor("GOLD") { !it.loading && it.hud.gold == titles.size }
+        vm.waitFor("unread count") { !it.loading && it.hud.gold == titles.size }
         vm.onEvent(UiEvent.SwipeDown)
         assertEquals(Menu.LETTERS, vm.state.value.menu)
         vm.waitFor("letters") { it.letters?.size == titles.size }
@@ -982,7 +982,7 @@ class LauncherViewModelTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertNull(vm.state.value.letters)
         vm.onEvent(UiEvent.TapGold)
-        vm.waitFor("letters by GOLD") { it.menu == Menu.LETTERS && it.letters?.size == 2 }
+        vm.waitFor("letters by the box") { it.menu == Menu.LETTERS && it.letters?.size == 2 }
     }
 
     @Test fun `CONFIG can give the swipe back to Android, and LETTERS has a button for it`() {

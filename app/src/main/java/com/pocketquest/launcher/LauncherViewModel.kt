@@ -451,7 +451,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is UiEvent.SetLetters -> changeSettings(
                 when {
                     !event.on -> "Swipe down now opens Android's own shade."
-                    _state.value.hud.gold == null -> "Swipe down opens LETTERS once GOLD is turned on."
+                    _state.value.hud.gold == null -> "Swipe down opens LETTERS once you turn it on: tap LETTERS."
                     else -> "Swipe down now opens LETTERS."
                 },
             ) { it.copy(letters = event.on) }
@@ -1032,7 +1032,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         send(Effect.LockScreen)
     }
 
-    /** Kept to about 58 characters a page, like the GOLD guide. */
+    /** Kept to about 58 characters a page, like the guide to LETTERS. */
     private fun lockGuidePages(): List<String> = buildList {
         add("Locking needs Pocket Quest's switch in Accessibility.")
         add("Look under Downloaded or Installed apps.")

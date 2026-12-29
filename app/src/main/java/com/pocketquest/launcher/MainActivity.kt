@@ -267,6 +267,6 @@ class MainActivity : ComponentActivity() {
         const val WIDGET_SETUP = 16
 
         /** From site/privacy.html, published by .github/workflows/pages.yml. */
-        const val PRIVACY_POLICY = "https://abdoomar01.github.io/retro-launcher/privacy.html"
+        const val PRIVACY_POLICY = "https://abdoomar01.github.io/pocket-quest/privacy.html"
     }
 }

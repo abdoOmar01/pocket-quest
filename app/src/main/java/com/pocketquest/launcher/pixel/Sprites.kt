@@ -194,12 +194,11 @@ object Sprites {
         ".kkpppppppppqkk", "kowwwwwwwwwwwwok", "kossssssssssssok", ".kkkkkkkkkkkkkk",
     )
 
-    /** Beside GOLD. */
-    val coin = sprite(
+    /** Beside LETTERS. */
+    val envelope = sprite(
         10, 10,
-        mapOf('y' to 0xFFFFF0A0, 'g' to 0xFFF8D030, 'o' to 0xFFB08A18, 'w' to 0xFFFFFCE0),
-        "...kkkk", "..kyyygk", ".kyyyyggk", "kyyywogggk", "kyyywogggk", "kyyywogggk", "kgggwoggok", ".kgggggok", "..kggook",
-        "...kkkk",
+        mapOf('w' to 0xFFFFFCF0, 'p' to 0xFFF8F0D0, 's' to 0xFFC8A060, 'r' to 0xFFE04040),
+        "", ".kkkkkkkk", "kswwwwwwsk", "kpswwwwspk", "kppsrrsppk", "kpppsspppk", "kppppppppk", "kssssssssk", ".kkkkkkkk", "",
     )
 
     /** Beside HP while the phone charges. */

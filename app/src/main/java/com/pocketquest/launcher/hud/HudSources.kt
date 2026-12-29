@@ -77,7 +77,7 @@ fun stepTotalFlow(context: Context): Flow<Int> = callbackFlow {
     awaitClose { sm.unregisterListener(listener) }
 }
 
-/** GOLD: whether the player has given this launcher notification access. */
+/** LETTERS: whether the player has given this launcher notification access. */
 fun notificationAccessEnabled(context: Context): Boolean {
     val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
     val me = ComponentName(context, GoldListenerService::class.java)

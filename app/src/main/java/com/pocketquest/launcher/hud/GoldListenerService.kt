@@ -22,10 +22,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Counts unread notifications for the GOLD window, in total and per app (for the badges on
- * party members), and hands them to LETTERS. What they say is only read while that window is
- * open ([letters]), and nothing of it is stored. Runs only after the player grants
+ * Counts unread notifications for the LETTERS box, in total and per app (for the badges on
+ * party members), and hands them to the LETTERS menu. What they say is only read while that menu
+ * is open ([letters]), and nothing of it is stored. Runs only after the player grants
  * notification access.
+ *
+ * The box was once called GOLD. This class has to keep its name: Android remembers the access by it,
+ * so a new one would switch LETTERS off for everyone who updates.
  */
 class GoldListenerService : NotificationListenerService() {
     override fun onListenerConnected() {

@@ -15,7 +15,7 @@ Your home screen as a 16-bit RPG menu: apps are your party, battery is your HP.
 
 Pocket Quest turns your home screen into the pause menu of a 16-bit role-playing game.
 
-Your favorite apps are your PARTY, and gain levels the more you open them. The app drawer is your bag of ITEMS. Quick actions are MAGIC. Battery, steps and notifications show up as HP, XP and GOLD.
+Your favorite apps are your PARTY, and gain levels the more you open them. The app drawer is your bag of ITEMS. Quick actions are MAGIC. Battery, steps and notifications show up as HP, XP and LETTERS.
 
 A LIVING WORLD
 • Five scenes: peaks, sea, desert, forest and town

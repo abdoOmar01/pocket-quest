@@ -46,7 +46,7 @@ sealed interface Skills {
 enum class Menu(val command: Boolean = true) {
     ITEMS, MAGIC, EQUIP, STATUS, CONFIG,
 
-    /** The notifications: opened by a swipe down or by GOLD. */
+    /** The notifications: opened by a swipe down or by the LETTERS box. */
     LETTERS(command = false),
 }
 
