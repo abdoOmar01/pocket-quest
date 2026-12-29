@@ -155,14 +155,14 @@ private fun ColumnScope.ItemsMenu(state: UiState, onEvent: (UiEvent) -> Unit, po
     FiveColumns(if (countHidden) 4 else 5, 1) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Txt("FIND ITEM", Retro.label(9.sp, Retro.Mist))
-            Box(
+            Row(
                 Modifier
                     .weight(1f)
                     .height(44.dp)
                     .background(Retro.Ink, RoundedCornerShape(4.dp))
                     .border(2.dp, Retro.Steel, RoundedCornerShape(4.dp))
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.CenterStart,
+                    .padding(start = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 PixelField(
                     value = state.query,
@@ -175,8 +175,15 @@ private fun ColumnScope.ItemsMenu(state: UiState, onEvent: (UiEvent) -> Unit, po
                         imeAction = ImeAction.Go,
                     ),
                     onEnter = { onEvent(UiEvent.UseTopResult) },
+                    modifier = Modifier.weight(1f).padding(end = if (state.query.isEmpty()) 10.dp else 0.dp),
                     focusOn = Unit.takeIf { state.settings.searchKeyboard },
                 )
+                if (state.query.isNotEmpty()) {
+                    Box(
+                        Modifier.size(44.dp).retroClick("Clear") { onEvent(UiEvent.Query("")) }.semantics { contentDescription = "Clear" },
+                        contentAlignment = Alignment.Center,
+                    ) { SpriteImage(Sprites.cross, Modifier.size(14.dp)) }
+                }
             }
         }
         if (countHidden) {
@@ -451,6 +458,9 @@ private fun ActionButtons(app: AppEntry?, state: UiState, onEvent: (UiEvent) -> 
 /** The small window that a long press opens, just above the dialogue box. */
 @Composable
 fun ActionWindow(app: AppEntry, state: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier) {
+    val focus = LocalFocusManager.current
+    // The search in ITEMS may have the keyboard up, and this window would be behind it.
+    LaunchedEffect(app.key) { focus.clearFocus() }
     Column(
         modifier
             .blockTouches()

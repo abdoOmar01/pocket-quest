@@ -35,6 +35,9 @@ object Sprites {
     val arrowUp = Sprite(7, 4, listOf("...g", "..ggg", ".ggggg", "ggggggg"), mapOf('g' to 0xFFF8D030))
     val arrowDown = Sprite(7, 4, listOf("ggggggg", ".ggggg", "..ggg", "...g"), mapOf('g' to 0xFFF8D030))
 
+    /** Clears a field. */
+    val cross = Sprite(7, 7, listOf("gg...gg", "ggg.ggg", ".ggggg", "..ggg", ".ggggg", "ggg.ggg", "gg...gg"), mapOf('g' to 0xFFA8B0C8))
+
     private fun control(vararg rows: String) = Sprite(7, 8, rows.toList(), mapOf('g' to 0xFFF8D030))
     val play = control("gg", "gggg", "ggggg", "ggggggg", "ggggggg", "ggggg", "gggg", "gg")
     val pause = control("ggg.ggg", "ggg.ggg", "ggg.ggg", "ggg.ggg", "ggg.ggg", "ggg.ggg", "ggg.ggg", "ggg.ggg")
