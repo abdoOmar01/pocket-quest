@@ -24,13 +24,18 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -44,9 +49,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -142,6 +149,19 @@ private fun Modifier.claimTaps(): Modifier = pointerInput(Unit) {
 
 /** Swallows taps that land on a window's background so they never reach the screen below. */
 fun Modifier.blockTouches(): Modifier = pointerInput(Unit) { detectTapGestures { } }
+
+/** Darkens what is behind a small window, and takes all touches meant for it: a tap closes the window. */
+fun Modifier.dim(onTap: () -> Unit): Modifier = composed {
+    val close by rememberUpdatedState(onTap)
+    background(Retro.Ink.copy(alpha = 0.5f)).pointerInput(Unit) { detectTapGestures { close() } }
+}
+
+/** What windows stay clear of: Android's bars, and the camera's cutout, which is at the side of a phone on its side. */
+@Composable
+fun screenEdges(): WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
+@Composable
+fun Modifier.clearOfEdges(): Modifier = windowInsetsPadding(screenEdges())
 
 /** A dark inset panel inside a window. */
 fun Modifier.inset(): Modifier = background(Retro.Ink, RoundedCornerShape(4.dp))

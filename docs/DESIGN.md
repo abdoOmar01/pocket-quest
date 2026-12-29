@@ -105,6 +105,8 @@ steps (110 ms) and closes in 80 ms; LETTERS unrolls from the top in 7 (180 ms) a
 from the first frame of opening; a closing window takes none. While a finger is on a button or a row, it lights up by
 14% white and what is on it sinks by 2dp. With less motion windows come and go at once.
 
+Windows keep clear of Android's bars and of the camera cutout on every side (`clearOfEdges()`); the scene goes behind them.
+
 **Bars** have a light top edge and a dark lower one, and step to a new value. HP blinks under 20%, unless the
 phone is charging; then it has a bolt.
 
@@ -134,8 +136,12 @@ and inside the border, and a hard drop shadow offset 4px right and 6px down.
 Each of 2 to 7 can be hidden (EQUIP > HOME SCREEN, `HomePart`); the party always stays. What is left keeps its place: only the party
 grows into an empty column beside it, and commands without LETTERS & TIME stretch to the party's height. The rest of the room
 shows the scene. On its side a party without anything beside it still leaves a strip of sky, and on short screens it is 56dp less
-high, as holding the sky for 0.4 s is the way to hidden commands: they open in a window in the middle, over a half dimmed screen.
-The guide's box takes a held finger then too.
+high, as holding the sky for 0.4 s is the way to hidden commands. The guide's box takes a held finger then too.
+
+**Commands at the finger** (`ui/home/CommandList.kt`): they open over a half dimmed screen, centered 24dp above the finger, where the hand
+doesn't cover them; without room there below it, and on its side beside it, always clear of the screen's edges. The window unrolls from the
+edge nearest the finger. A finger that stays down can slide to a command: the hand points at it in gold with a blip, and letting go opens it.
+Letting go without sliding, or beside the list, leaves it open for a tap. With TalkBack, and after turning the phone, it opens in the middle.
 
 A guide that is only there WHEN NEEDED rises from below the screen in 5 steps (150 ms) for whatever can't be seen elsewhere: problems, results and
 steps to follow. Greetings, descriptions and changes that show by themselves are quiet (`say(quiet = true)`). It stays for 2.5 s
@@ -146,7 +152,7 @@ Command menus open as one large window over the top half; the dialogue box stays
 ## Interaction
 
 - Tap moves the cursor (blip). Tapping the selected app launches it (boot jingle + wipe to a "NOW LOADING" screen). CONFIG can switch to single-tap launch.
-- ITEMS: search ("FIND ITEM": name starts first, then later words, then initials, then anywhere; the keyboard's Go key uses the top match); select an app, then USE / EQUIP (join party, replacing the selected slot when full) / HIDE or SHOW / INFO (Android app details) / DROP (uninstall request). A `HID n` button lists hidden apps, dimmed.
+- ITEMS: search ("FIND ITEM": name starts first, then later words, then initials, then anywhere; the keyboard's Go key uses the top match; an X in the box clears it and keeps the keyboard); select an app, then USE / EQUIP (join party, replacing the selected slot when full) / HIDE or SHOW / INFO (Android app details) / DROP (uninstall request). A `HID n` button lists hidden apps, dimmed.
 - POUCHES: a row above the ITEMS list (beside the title when on its side): ALL, each pouch, + NEW, and EDIT for the open one. The row steps aside while searching.
 - **Buttons in line** (`ui/components/Rows.kt`): the rows of ITEMS stand on one grid of five equal columns with 4dp between them, all 44dp
   high, so + NEW and EDIT are right above INFO and DROP. The pouches share the columns left of them, or scroll, with a small gold arrow where there
@@ -154,7 +160,7 @@ Command menus open as one large window over the top half; the dialogue box stays
 - BACK closes a menu (cancel sound). Swipe up from home opens ITEMS; swipe down opens LETTERS, or Android's notification shade while LETTERS is off or CONFIG > SWIPE DOWN is ANDROID. Swipes count as soon as the finger has gone far enough, without waiting for it to lift.
 - LETTERS (not in the command list): one inset panel per notification with the app's icon (a sealed envelope for senders outside ITEMS), its name in gold, age, title and two lines of text, in Android's order, then ONGOING. Tap unfolds (gold frame, full text, OPEN / REPLY / the notification's own buttons / DISMISS), a second tap opens; a sideways swipe dismisses. The letter follows the finger over a slot that says DISMISS, gold once letting go will do it: past 35% of the width, or with a quick flick. It is dismissed only after it has slid out; otherwise it goes back. DISMISS slides it out too, and DISMISS ALL one after the other, only the letters listed at that moment. Swiping up on the title closes LETTERS. DISMISS ALL and ANDROID (the real shade) sit on top, or beside the title on its side. REPLY puts a text box on top, clear of the keyboard; BACK leaves the reply first.
 - Double tap on the sky (not on a window) locks the phone, if CONFIG > DOUBLE TAP LOCK is on and the lock accessibility service is on.
-- Long-press any app for a small window with USE / EQUIP (or REMOVE for party members) / HIDE or SHOW / INFO / DROP, and POUCH.
+- Long-press any app for a small window with USE / EQUIP (or REMOVE for party members) / HIDE or SHOW / INFO / DROP, and POUCH. It opens at the bottom, right above the guide, with what is behind it half dimmed (on its side nothing is covered, so nothing dims). A tap beside it closes it, and it closes the keyboard of ITEMS, which would cover it. The next tap on a party member is a first tap again.
 - Swipe left, or the PORTAL command, opens PORTAL; swipe right, Back or Home returns.
 
 ## Consent

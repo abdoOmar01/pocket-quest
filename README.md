@@ -97,10 +97,10 @@ It works on its side too:
 - **Party**: 4 favorite apps (or 6 or 8: EQUIP > PARTY SIZE) with pixel-art portraits and a level
   that grows the more you open them. A gold badge shows each one's unread notifications. Tap
   once to point at one, tap again to open it (CONFIG can switch to one tap). Hold for USE /
-  REMOVE / HIDE / INFO / DROP.
+  REMOVE / HIDE / INFO / DROP; a tap beside that window closes it.
 - **ITEMS**: every app, with search and an A–Z strip (tap a letter or drag along it). Search
   puts names that start with what you typed first and also matches initials ("gm" finds Google
-  Maps); the keyboard's Go key opens the top match. Pick an app, then USE, EQUIP (join the
+  Maps); the keyboard's Go key opens the top match, and the X clears the search. Pick an app, then USE, EQUIP (join the
   party), HIDE (keep it out of ITEMS; it stays installed), INFO (Android's app info) or DROP
   (Android's uninstall prompt). **HID n** shows hidden apps, where SHOW brings one back. Swipe
   up on the home screen to open it; the keyboard comes up ready (CONFIG > ITEMS OPENS >
@@ -117,8 +117,9 @@ It works on its side too:
   lock screen wallpaper, CRT scanline filter, pixel or original icons, party size, the windows of the home screen, BARD and the Hijri date.
 - **HOME SCREEN** (EQUIP): switches for SWIPE HINT, COMMANDS, HP & XP, NEXT QUEST and LETTERS & TIME; the party always
   stays. GUIDE > WHEN NEEDED hides the guide until it has something to say that shows nowhere else; then it pops up for
-  about 4 seconds, or until you tap it. While COMMANDS is off, **hold a finger on the sky** to bring them up. With
-  TalkBack, that is the action "Open commands" on the party. Swipes work as before.
+  about 4 seconds, or until you tap it. While COMMANDS is off, **hold a finger on the sky** to bring them up
+  right at your finger. Then tap one, or slide to it without lifting and let go. With TalkBack, that is the action
+  "Open commands" on the party. Swipes work as before.
 - **SCENE** (EQUIP): PEAKS, SEA, DESERT, FOREST or TOWN. Each keeps the sun, the moon, the clouds and the weather.
 - **LOCK SCREEN** (EQUIP): your scene as the wallpaper behind Android's own clock and notifications. **STILL** puts a
   picture of it there, as the sky looks now; tap it again for a new one. **LIVE** opens Android's preview of a live
@@ -149,7 +150,7 @@ It works on its side too:
   their own switches, and EQUIP > BACKDROP puts your scene or your window color behind the keys.
 - **Emoji** in letters, replies, pouch names and search are drawn in pixels too, unless EQUIP > ICON STYLE is ORIGINAL.
 - **Gestures**: swipe up for ITEMS, swipe left for PORTAL, swipe down for LETTERS (or, while LETTERS is off, Android's notification shade), and (when turned on)
-  double tap the sky to lock the phone. While COMMANDS is off, hold the sky for them. Tap TIME for the clock app, HP for the battery page.
+  double tap the sky to lock the phone. While COMMANDS is off, hold the sky for them, and slide to one if you like. Tap TIME for the clock app, HP for the battery page.
 - **Less motion**: CONFIG > MOTION > LESS (or Android's "Remove animations", which AUTO follows)
   shows text at once and stops the blinking, bobbing, twinkling, the moving scenery, the launch
   wipe and PORTAL's pixels.
