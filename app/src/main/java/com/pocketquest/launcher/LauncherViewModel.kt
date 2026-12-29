@@ -32,6 +32,7 @@ import com.pocketquest.launcher.hud.systemReducedMotion
 import com.pocketquest.launcher.keyboard.KeyboardService
 import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.AppShortcut
+import com.pocketquest.launcher.model.Casting
 import com.pocketquest.launcher.model.Consent
 import com.pocketquest.launcher.model.Effect
 import com.pocketquest.launcher.model.EmojiFinder
@@ -88,6 +89,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
@@ -743,19 +745,48 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
+    private var castJob: Job? = null
+    private var casts = 0
+
     private fun cast(spell: Spell) {
-        sfx(Sfx.CAST, haptic = true)
-        if (spell == Spell.LIGHT) {
-            val next = !_state.value.torchOn
-            if (!torch.available || !torch.set(next)) {
-                say("The spell fizzles. This phone has no flashlight to light.")
-                return
-            }
-            say(if (next) "You cast LIGHT! The flashlight flickers on." else "The light fades. Flashlight off.")
+        // One spell at a time; only the light needs no waiting for, as it opens nothing.
+        if (_state.value.casting.let { it != null && it.spell != Spell.LIGHT }) return
+        val on = !_state.value.torchOn
+        if (spell == Spell.LIGHT && (!torch.available || !torch.set(on))) {
+            sfx(Sfx.CANCEL)
+            say("The spell fizzles. This phone has no flashlight to light.")
             return
         }
-        say("You cast ${spell.title}!")
-        send(Effect.CastSpell(spell))
+        val sound = when (spell) {
+            Spell.LIGHT -> if (on) Sfx.LIGHT_ON else Sfx.LIGHT_OFF
+            Spell.ALARM -> Sfx.ALARM
+            Spell.SNAP -> Sfx.SNAP
+            Spell.SCRY -> Sfx.SCRY
+            Spell.SUMMON -> Sfx.SUMMON
+        }
+        sfx(sound, haptic = true)
+        say(
+            when {
+                spell != Spell.LIGHT -> "You cast ${spell.title}!"
+                on -> "You cast LIGHT! The flashlight flickers on."
+                else -> "The light fades. Flashlight off."
+            },
+        )
+        castJob?.cancel()
+        // With less motion there is no effect to wait for.
+        if (_state.value.reduceMotion) {
+            if (spell != Spell.LIGHT) send(Effect.CastSpell(spell))
+            return
+        }
+        val menu = _state.value.menu
+        val casting = Casting(spell, on = spell != Spell.LIGHT || on, number = ++casts)
+        _state.update { it.copy(casting = casting) }
+        castJob = viewModelScope.launch {
+            // Leaving the menu is a change of mind.
+            val left = withTimeoutOrNull(Casting.MILLIS) { state.first { it.menu != menu } } != null
+            _state.update { if (it.casting == casting) it.copy(casting = null) else it }
+            if (!left && spell != Spell.LIGHT) send(Effect.CastSpell(spell))
+        }
     }
 
     // ---- Consent ----------------------------------------------------------------------------

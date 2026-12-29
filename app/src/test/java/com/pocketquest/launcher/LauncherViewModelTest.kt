@@ -27,6 +27,7 @@ import com.pocketquest.launcher.hud.WeatherSource
 import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.AppShortcut
 import com.pocketquest.launcher.model.Bard
+import com.pocketquest.launcher.model.Casting
 import com.pocketquest.launcher.model.Consent
 import com.pocketquest.launcher.model.Effect
 import com.pocketquest.launcher.model.Hijri
@@ -129,6 +130,8 @@ class LauncherViewModelTest {
         throw AssertionError("Timed out waiting for $what; state was ${state.value}")
     }
 
+    private fun idleFor(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(millis))
+
     /**
      * Lets every save land before the test ends. DataStore runs a save's edit on the caller's
      * thread (the main thread here), and Robolectric drops whatever is still queued on the main
@@ -226,9 +229,18 @@ class LauncherViewModelTest {
     @Test fun `other spells and permission taps become Activity effects`() {
         val vm = newVm()
         vm.waitFor("loading") { !it.loading }
+        vm.onEvent(UiEvent.SetMotion(Motion.FULL)) // Robolectric's phone has its animations off
+        vm.waitFor("motion") { !it.reduceMotion }
         val effects = mutableListOf<Effect>()
         scope.launch { vm.effects.collect { effects += it } }
         vm.onEvent(UiEvent.Cast(Spell.SNAP))
+        assertEquals("the effect plays first", Casting(Spell.SNAP, on = true, number = 1), vm.state.value.casting)
+        vm.onEvent(UiEvent.Cast(Spell.SNAP)) // tapped again meanwhile
+        vm.onEvent(UiEvent.Cast(Spell.ALARM))
+        idleFor(Casting.MILLIS - 50)
+        assertEquals(emptyList<Effect>(), effects)
+        idleFor(100)
+        vm.waitFor("the spell") { effects.size == 1 && it.casting == null }
         vm.onEvent(UiEvent.TapQuest)
         vm.onEvent(UiEvent.Agree)
         vm.onEvent(UiEvent.TapGold)
@@ -242,6 +254,34 @@ class LauncherViewModelTest {
         assertEquals(Effect.OpenNotificationAccess, effects[2])
         assertEquals(Effect.OpenHomeSettings, effects[3])
         assertEquals(Effect.OpenPrivacy, effects[4])
+    }
+
+    @Test fun `leaving the menu takes a spell back`() {
+        val vm = newVm()
+        vm.waitFor("loading") { !it.loading }
+        vm.onEvent(UiEvent.SetMotion(Motion.FULL)) // Robolectric's phone has its animations off
+        vm.waitFor("motion") { !it.reduceMotion }
+        val effects = mutableListOf<Effect>()
+        scope.launch { vm.effects.collect { effects += it } }
+        vm.onEvent(UiEvent.OpenMenu(Menu.MAGIC))
+        vm.onEvent(UiEvent.Cast(Spell.SUMMON))
+        idleFor(100)
+        vm.onEvent(UiEvent.Back)
+        vm.waitFor("the end of the spell") { it.casting == null }
+        idleFor(1_000)
+        assertEquals(emptyList<Effect>(), effects)
+    }
+
+    @Test fun `with less motion a spell opens its app at once`() {
+        val vm = newVm()
+        vm.waitFor("loading") { !it.loading }
+        vm.onEvent(UiEvent.SetMotion(Motion.LESS))
+        vm.waitFor("less motion") { it.reduceMotion }
+        val effects = mutableListOf<Effect>()
+        scope.launch { vm.effects.collect { effects += it } }
+        vm.onEvent(UiEvent.Cast(Spell.SCRY))
+        assertNull(vm.state.value.casting)
+        vm.waitFor("the spell") { effects == listOf(Effect.CastSpell(Spell.SCRY)) }
     }
 
     // ---- Consent ----

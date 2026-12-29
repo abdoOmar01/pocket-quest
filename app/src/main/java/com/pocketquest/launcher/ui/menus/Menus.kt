@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,13 +43,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -104,7 +98,6 @@ import com.pocketquest.launcher.ui.components.SkillIcon
 import com.pocketquest.launcher.ui.components.SpriteImage
 import com.pocketquest.launcher.ui.components.Txt
 import com.pocketquest.launcher.ui.components.blockTouches
-import com.pocketquest.launcher.ui.components.calm
 import com.pocketquest.launcher.ui.components.currentMoon
 import com.pocketquest.launcher.ui.components.inset
 import com.pocketquest.launcher.ui.components.retroClick
@@ -112,7 +105,6 @@ import com.pocketquest.launcher.ui.components.retroWindow
 import com.pocketquest.launcher.ui.theme.Arabic
 import com.pocketquest.launcher.ui.theme.Retro
 import java.text.NumberFormat
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -459,90 +451,11 @@ fun ActionWindow(app: AppEntry, state: UiState, onEvent: (UiEvent) -> Unit, modi
     }
 }
 
-private fun spellSprite(spell: Spell, lit: Boolean) = when (spell) {
-    Spell.LIGHT -> if (lit) Sprites.lightOn else Sprites.light
-    Spell.ALARM -> Sprites.alarm
-    Spell.SNAP -> Sprites.camera
-    Spell.SCRY -> Sprites.orb
-    Spell.SUMMON -> Sprites.phone
-}
-
-/** Behind each spell's picture: dark enough for its colors, light enough for its outline. */
-private fun spellColor(spell: Spell, lit: Boolean) = when (spell) {
-    Spell.LIGHT -> if (lit) Color(0xFF7A5C10) else Color(0xFF5A4410)
-    Spell.ALARM -> Color(0xFF5A1820)
-    Spell.SNAP -> Color(0xFF183C78)
-    Spell.SCRY -> Color(0xFF3A1C6A)
-    Spell.SUMMON -> Color(0xFF124A2A)
-}
-
-/** A spell's picture on a tile of its own color. Each [cast] sets off a few sparks. */
-@Composable
-private fun SpellTile(spell: Spell, lit: Boolean, cast: Int) {
-    val still = calm()
-    var spark by remember { mutableIntStateOf(SPARKS) }
-    LaunchedEffect(cast) {
-        if (cast == 0 || still) return@LaunchedEffect
-        for (step in 0..SPARKS) {
-            spark = step
-            delay(SPARK_MILLIS)
-        }
-    }
-    val tile = spellColor(spell, lit)
-    Box(
-        Modifier
-            .background(tile, RoundedCornerShape(3.dp))
-            .border(2.dp, lerp(tile, Color.White, 0.35f), RoundedCornerShape(3.dp))
-            .drawWithContent {
-                drawContent()
-                if (spark >= SPARKS) return@drawWithContent
-                val px = 2.dp.toPx()
-                // Small crosses that fly from the middle to the corners, and shrink on the way.
-                for ((x, y) in SPARK_WAYS) {
-                    val at = center + Offset(x * (6 + spark * 3) * px / 2, y * (6 + spark * 3) * px / 2)
-                    val arm = if (spark < SPARKS / 2) 1 else 0
-                    drawRect(Color(0xFFFFF8D0), at - Offset((arm + 0.5f) * px, px / 2), Size((2 * arm + 1) * px, px))
-                    drawRect(Color(0xFFFFF8D0), at - Offset(px / 2, (arm + 0.5f) * px), Size(px, (2 * arm + 1) * px))
-                }
-            }
-            .padding(2.dp),
-    ) { SpriteImage(spellSprite(spell, lit), Modifier.size(40.dp)) }
-}
-
-private const val SPARKS = 6
-private const val SPARK_MILLIS = 50L
-private val SPARK_WAYS = listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f, 0f to -1.3f)
-
 @Composable
 private fun ColumnScope.MagicMenu(state: UiState, onEvent: (UiEvent) -> Unit) {
     ScrollPane(Modifier.weight(1f)) {
         SectionTitle("SPELLS", first = true)
-        Spell.entries.forEach { spell ->
-            var cast by remember { mutableIntStateOf(0) }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 60.dp)
-                    .inset()
-                    .border(2.dp, Retro.Steel, RoundedCornerShape(4.dp))
-                    .retroClick("Cast ${spell.title}") {
-                        cast++
-                        onEvent(UiEvent.Cast(spell))
-                    }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SpellTile(spell, lit = spell == Spell.LIGHT && state.torchOn, cast)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Txt(spell.title, Retro.label(11.sp, Retro.Gold))
-                    Txt(spell.description, Retro.body(20.sp, Retro.Mist))
-                }
-                if (spell == Spell.LIGHT) {
-                    Txt(if (state.torchOn) "ON" else "OFF", Retro.label(9.sp, if (state.torchOn) Retro.Gold else Retro.Mist))
-                }
-            }
-        }
+        Spell.entries.forEach { spell -> SpellRow(spell, state.torchOn, state.casting) { onEvent(UiEvent.Cast(spell)) } }
         PartySkills(state, onEvent)
     }
 }

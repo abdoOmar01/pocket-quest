@@ -98,6 +98,14 @@ enum class Spell(val title: String, val description: String) {
     SUMMON("SUMMON", "Open the dialer"),
 }
 
+/** A spell that is being cast right now. [on] is false for a light that goes out; [number] tells two casts of one spell apart. */
+data class Casting(val spell: Spell, val on: Boolean, val number: Int) {
+    companion object {
+        /** So long its effect plays, before the app it opens covers it. */
+        const val MILLIS = 400L
+    }
+}
+
 enum class ItemAction(val title: String) {
     USE("USE"), EQUIP("EQUIP"), REMOVE("REMOVE"), INFO("INFO"), DROP("DROP"),
 
@@ -258,6 +266,7 @@ data class UiState(
     val consent: Consent? = null,
     val launching: AppEntry? = null,
     val torchOn: Boolean = false,
+    val casting: Casting? = null,
     /** The notifications, while LETTERS is open; null until they are read, and whenever it is closed. */
     val letters: List<Letter>? = null,
     /** The letter that is unfolded, by key. */
