@@ -131,6 +131,16 @@ and inside the border, and a hard drop shadow offset 4px right and 6px down.
    **BARD** (the song that is playing, with previous / play / next) joins it here while a player is active; where there is room for only one, BARD takes the hint's place.
 7. **Guide dialogue box**: typewriter text that greets, describes the selected app, and reports actions.
 
+Each of 2 to 7 can be hidden (EQUIP > HOME SCREEN, `HomePart`); the party always stays. What is left keeps its place: only the party
+grows into an empty column beside it, and commands without LETTERS & TIME stretch to the party's height. The rest of the room
+shows the scene. On its side a party without anything beside it still leaves a strip of sky, and on short screens it is 56dp less
+high, as holding the sky for 0.4 s is the way to hidden commands: they open in a window in the middle, over a half dimmed screen.
+The guide's box takes a held finger then too.
+
+A guide that is only there WHEN NEEDED rises from below the screen in 5 steps (150 ms) for whatever can't be seen elsewhere: problems, results and
+steps to follow. Greetings, descriptions and changes that show by themselves are quiet (`say(quiet = true)`). It stays for 2.5 s
+plus 60 ms a letter, longer if Android's accessibility settings ask for more time; steps stay until tapped through.
+
 Command menus open as one large window over the top half; the dialogue box stays visible and describes what is selected.
 
 ## Interaction
@@ -138,6 +148,9 @@ Command menus open as one large window over the top half; the dialogue box stays
 - Tap moves the cursor (blip). Tapping the selected app launches it (boot jingle + wipe to a "NOW LOADING" screen). CONFIG can switch to single-tap launch.
 - ITEMS: search ("FIND ITEM": name starts first, then later words, then initials, then anywhere; the keyboard's Go key uses the top match); select an app, then USE / EQUIP (join party, replacing the selected slot when full) / HIDE or SHOW / INFO (Android app details) / DROP (uninstall request). A `HID n` button lists hidden apps, dimmed.
 - POUCHES: a row above the ITEMS list (beside the title when on its side): ALL, each pouch, + NEW, and EDIT for the open one. The row steps aside while searching.
+- **Buttons in line** (`ui/components/Rows.kt`): the rows of ITEMS stand on one grid of five equal columns with 4dp between them, all 44dp
+  high, so + NEW and EDIT are right above INFO and DROP. The pouches share the columns left of them, or scroll, with a small gold arrow where there
+  are more; the open one is always in view. A letter's buttons fill each line from edge to edge: the room left over is shared out evenly.
 - BACK closes a menu (cancel sound). Swipe up from home opens ITEMS; swipe down opens LETTERS, or Android's notification shade while LETTERS is off or CONFIG > SWIPE DOWN is ANDROID. Swipes count as soon as the finger has gone far enough, without waiting for it to lift.
 - LETTERS (not in the command list): one inset panel per notification with the app's icon (a sealed envelope for senders outside ITEMS), its name in gold, age, title and two lines of text, in Android's order, then ONGOING. Tap unfolds (gold frame, full text, OPEN / REPLY / the notification's own buttons / DISMISS), a second tap opens; a sideways swipe dismisses. The letter follows the finger over a slot that says DISMISS, gold once letting go will do it: past 35% of the width, or with a quick flick. It is dismissed only after it has slid out; otherwise it goes back. DISMISS slides it out too, and DISMISS ALL one after the other, only the letters listed at that moment. Swiping up on the title closes LETTERS. DISMISS ALL and ANDROID (the real shade) sit on top, or beside the title on its side. REPLY puts a text box on top, clear of the keyboard; BACK leaves the reply first.
 - Double tap on the sky (not on a window) locks the phone, if CONFIG > DOUBLE TAP LOCK is on and the lock accessibility service is on.
@@ -176,8 +189,8 @@ gold then. Keys that type nothing are a shade lighter in a slate frame; Enter is
 - **Pages**: QWERTY in 10 columns, Arabic in 11 (لا has a key, ؤ أ إ آ ئ are behind و ا ي), two of symbols, and pads for numbers, phone
   numbers and dates. The keys are in the same places on a phone set to Arabic. Brackets type what they look like in Arabic text.
 - **Emoji** (`Emoji.kt`, `pixel/EmojiArt.kt`): sheets of 8 by 3, 13 in all, in seven groups. Only emoji of Unicode 10, which Android 8.0
-  has. The keys show the phone's own, put through the same pixels and palette as app icons, in whole screen pixels; what is nearly
-  black gets a light outline. The tabs of the groups are in the strip, the open one in gold. On its side there are only the arrows.
+  has. The keys show the phone's own, put through the same pixels and palette as app icons, in whole screen pixels, with a rim in a darker
+  shade of their own color; what is nearly black gets a light one. The tabs of the groups are in the strip, the open one in gold. On its side there are only the arrows.
   There is no row of recent ones, because the keyboard would have to keep what is typed.
 - **PASTE** is 64dp wide at the right of the strip, or beside the first row on its side. The strip's keys end 6dp above the rows, for
   fingers that land high on the first one.
@@ -212,16 +225,34 @@ every launcher shows, over a night sky with mountains. `Sprites.potion` is the s
 
 Hand-drawn in `pixel/Sprites.kt`, a letter for each pixel, with light from the top left. Spells are 20×20 like the app
 icons, at 40dp on a tile of their own color: LIGHT gold, ALARM red, SNAP blue, SCRY violet, SUMMON green. LIGHT has a
-second picture, with a beam, for while the flashlight is on. A spell sparkles when it is cast. The small ones (lute, calendar, letter,
+second picture, with a beam, for while the flashlight is on. The small ones (lute, calendar, letter,
 scroll) are 16×16. An empty mailbox and an empty bag have a drawing too.
 
 ## Pixel icons
 
 Mockup: hand-drawn 16×16 sprites with up to 5 colors each.
-App (`pixel/PixelArt.kt`): render each real app icon at 108×108, area-average it
-down to 18×18, snap every pixel to a shared 32-color palette (soft edges become
-fully clear or fully opaque), pad to 20×20 and outline in ink. Drawn with
-nearest-neighbor scaling; cached as PNG per app version.
+App (`pixel/PixelArt.kt`): render each real app icon at 108×108, snap it to a shared 32-color palette, and give each of
+18×18 pixels the color that most of its square has. Nothing is averaged, so no color appears that isn't in the picture. A dark
+color wins from about half a square on (55%) if it is much darker than what is around it, so eyes and mouths survive. Then the edge is tidied: a pixel on it
+that matches none of its neighbors takes their color, and small bumps go. Pad to 20×20 and outline: icons in ink, emoji in a
+darker shade of the color beside it, as ink can't be seen on ink keys. Drawn with nearest-neighbor scaling; cached as PNG per app version.
+
+**Emoji in text** (`ui/components/PixelText.kt`): the real character stays in the text but is drawn transparent, with its picture
+over it, so copying, TalkBack and the cursor work as ever. The phone's own shows until the picture is ready.
+
+## Spells
+
+`ui/menus/SpellEffects.kt`: 8 hard steps of 50 ms in blocks of 2dp, over the tile and along its row, behind the words. The app opens after them.
+
+| Spell | Effect |
+|---|---|
+| LIGHT | the tile flares up and rays fly out; going out, they are drawn back in |
+| ALARM | the clock shakes, arcs ring off its bells and on both sides |
+| SNAP | the shutter shuts, a white flash along the row, then corner marks close in |
+| SCRY | three rings ripple out, five motes circle the ball |
+| SUMMON | the telephone hops, waves travel to the end of the row |
+
+With less motion there is no effect and no wait.
 
 ## Sound
 
@@ -233,6 +264,11 @@ Generated square-wave sequences, no audio files:
 | select | 660 for 0.06, 990 for 0.09 |
 | cancel | 520 for 0.06, 330 for 0.09 |
 | cast | 784, 988, 1319 for 0.05 each, 1568 for 0.1 |
+| light | on: 784 for 0.06, 1568 for 0.16; off: 784, 392 |
+| alarm | 1319 and 1047 by turns, 8 of 0.045 |
+| snap | 1976 for 0.018, a rest of 0.06, 988 for 0.03 |
+| scry | 311, 370, 440, 523, 622 for 0.07 each, 740 for 0.16 |
+| summon | two rings: 880 and 1109 by turns, 8 of 0.02, with a rest of 0.07 between |
 | boot | 523, 659, 784 for 0.08 each, 1047 for 0.18 |
 | key | 740 for 0.025; space 494, delete 392 for 0.03; Enter 659 for 0.03, 988 for 0.05. All at two fifths of the loudness |
 | warp | 262 up to 1568 in 9 steps of 0.055, 2093 for 0.2 |

@@ -47,6 +47,7 @@ are **MAGIC**, and battery, steps and notifications show up as **HP**, **XP** an
 <tr>
 <td align="center" width="33%"><img src="docs/screenshots/140-arabic-party.png" alt="The party with Arabic app names in pixel letters"><br><b>ARABIC</b> names</td>
 <td align="center" width="33%"><img src="docs/screenshots/145-arabic-letters.png" alt="An Arabic notification in LETTERS"><br><b>ARABIC</b> letters</td>
+<td align="center" width="33%"><img src="docs/screenshots/96-home-bare.png" alt="The home screen with every window hidden but the party"><br><b>JUST THE PARTY</b></td>
 </tr>
 </table>
 
@@ -68,6 +69,7 @@ It works on its side too:
 - **Apps that level up**: party members gain levels the more you open them.
 - **A home screen that is a HUD**: battery, steps, unread notifications and your next
   calendar event. Each one is optional.
+- **As full or as empty as you like**: hide any window but the party, and the guide until it has something to say.
 - **A portal to full color**: swipe left and the 16-bit world breaks into pixels and resolves
   into your real Android widgets, on your own wallpaper.
 - **Notifications in 16-bit style**: swipe down to read, answer and dismiss them as letters.
@@ -84,6 +86,7 @@ It works on its side too:
   clouds, rain, snow, fog and storms roll in.
 - **A Hijri date**, if you want one, under the ordinary date.
 - **Arabic in pixels**: Arabic names and messages have a pixel font of their own, drawn for this app.
+- **Spells with character**: each has an effect and a sound of its own.
 - **Chiptune sounds**, generated in code. They can be turned off.
 - **Private**: nothing goes online unless you turn on the weather, which sends only your rough location. What you
   type on the keyboard is never stored or sent.
@@ -107,10 +110,15 @@ It works on its side too:
   the open pouch. Search looks through everything.
 - **MAGIC**: LIGHT (flashlight), ALARM, SNAP (camera), SCRY (web search), SUMMON (dialer), and
   **PARTY SKILLS**: the app shortcuts of your party members (like "New message"), up to 4 each.
-  Android only shares app shortcuts with the default home app, so they appear once Pocket Quest is it.
+  Android only shares app shortcuts with the default home app, so they appear once Pocket Quest is it. A spell takes
+  0.4 seconds, so that you see it before its app opens; leaving MAGIC meanwhile takes it back.
 - **EQUIP** is what you see: window color (Azure, Ember, Moss, Dusk, Slate, Rose), scene, sky (follows the
   time of day, or always night; it names the moon's phase too), weather (off until you turn it on),
-  lock screen wallpaper, CRT scanline filter, pixel or original icons, party size, BARD and the Hijri date.
+  lock screen wallpaper, CRT scanline filter, pixel or original icons, party size, the windows of the home screen, BARD and the Hijri date.
+- **HOME SCREEN** (EQUIP): switches for SWIPE HINT, COMMANDS, HP & XP, NEXT QUEST and LETTERS & TIME; the party always
+  stays. GUIDE > WHEN NEEDED hides the guide until it has something to say that shows nowhere else; then it pops up for
+  about 4 seconds, or until you tap it. While COMMANDS is off, **hold a finger on the sky** to bring them up. With
+  TalkBack, that is the action "Open commands" on the party. Swipes work as before.
 - **SCENE** (EQUIP): PEAKS, SEA, DESERT, FOREST or TOWN. Each keeps the sun, the moon, the clouds and the weather.
 - **LOCK SCREEN** (EQUIP): your scene as the wallpaper behind Android's own clock and notifications. **STILL** puts a
   picture of it there, as the sky looks now; tap it again for a new one. **LIVE** opens Android's preview of a live
@@ -139,8 +147,9 @@ It works on its side too:
   EQUIP > ICON STYLE is ORIGINAL. **PASTE** shows above the keys while something is copied (beside them on a phone on its side,
   where there is room), and the app you type in pastes it. **KEY SOUND** and **KEY BUZZ** have
   their own switches, and EQUIP > BACKDROP puts your scene or your window color behind the keys.
+- **Emoji** in letters, replies, pouch names and search are drawn in pixels too, unless EQUIP > ICON STYLE is ORIGINAL.
 - **Gestures**: swipe up for ITEMS, swipe left for PORTAL, swipe down for LETTERS (or, while LETTERS is off, Android's notification shade), and (when turned on)
-  double tap the sky to lock the phone. Tap TIME for the clock app, HP for the battery page.
+  double tap the sky to lock the phone. While COMMANDS is off, hold the sky for them. Tap TIME for the clock app, HP for the battery page.
 - **Less motion**: CONFIG > MOTION > LESS (or Android's "Remove animations", which AUTO follows)
   shows text at once and stops the blinking, bobbing, twinkling, the moving scenery, the launch
   wipe and PORTAL's pixels.
@@ -257,6 +266,7 @@ event's title and time.
 - Without WEATHER the sun rises at 6:30 and sets at 18:30 everywhere.
 - XP counts steps from the first time the launcher reads the step counter each day.
 - App icons are pixelated automatically; very detailed icons can look rough. EQUIP > ICON STYLE > ORIGINAL shows the originals.
+- Other apps draw their own text, so emoji that you type there with the 16-bit keyboard look like your phone's.
 - PARTY SKILLS shows shortcuts for party members only, not for every app.
 - Text follows the phone's font size up to 1.3x normal. The home screen is one fixed screen of
   windows, so larger settings are held at 1.3x; at large sizes ITEMS switches to one column.
