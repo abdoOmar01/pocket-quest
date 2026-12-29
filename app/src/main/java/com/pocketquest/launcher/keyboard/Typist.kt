@@ -58,6 +58,12 @@ class Typist(private val connection: () -> InputConnection?) {
         to.deleteSurroundingText(lastCharacter(before.toString()), 0)
     }
 
+    /** Has the app paste by itself, so that what was copied doesn't pass through here. */
+    fun paste() {
+        spacedAt = 0
+        connection()?.performContextMenuAction(android.R.id.paste)
+    }
+
     fun enter(field: Field) {
         spacedAt = 0
         val to = connection() ?: return

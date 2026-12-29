@@ -33,8 +33,15 @@ class Spot(val key: Key, val rect: Rect) {
         internal set
 }
 
-/** Where the keys of a page are. */
-class KeyGrid(rows: List<List<Key>>, width: Float, private val left: Float, private val top: Float, private val rowHeight: Float) {
+/** Where the keys of a page are, and the [extras] around them: the tabs of the emoji and PASTE. */
+class KeyGrid(
+    rows: List<List<Key>>,
+    width: Float,
+    private val left: Float,
+    private val top: Float,
+    private val rowHeight: Float,
+    private val extras: List<Spot> = emptyList(),
+) {
     private val lines: List<List<Spot>> = run {
         val columns = rows.maxOf { row -> row.sumOf { it.width.toDouble() } }.toFloat()
         val column = width / columns
@@ -45,10 +52,11 @@ class KeyGrid(rows: List<List<Key>>, width: Float, private val left: Float, priv
             }
         }
     }
-    val spots: List<Spot> = lines.flatten()
+    val spots: List<Spot> = lines.flatten() + extras
 
     /** The key at [place], or the nearest in its row; none well above the keys. */
     fun at(place: Offset): Spot? {
+        extras.firstOrNull { it.rect.contains(place) }?.let { return it }
         if (place.y < top - rowHeight / 4) return null
         val line = lines[floor((place.y - top) / rowHeight).toInt().coerceIn(lines.indices)]
         return line.firstOrNull { place.x < it.rect.right } ?: line.last()

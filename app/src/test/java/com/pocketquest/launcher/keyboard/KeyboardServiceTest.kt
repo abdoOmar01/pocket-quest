@@ -1,6 +1,8 @@
 package com.pocketquest.launcher.keyboard
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.os.Looper
 import android.provider.Settings
@@ -38,7 +40,10 @@ class KeyboardServiceTest {
     private val controller = Robolectric.buildService(KeyboardService::class.java)
 
     private val sentences = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-    private val box = BaseInputConnection(View(app), true)
+    private val pasted = mutableListOf<Int>()
+    private val box = object : BaseInputConnection(View(app), true) {
+        override fun performContextMenuAction(id: Int): Boolean = pasted.add(id)
+    }
     private val text get() = box.editable.toString()
 
     private fun KeyboardService.show(type: Int, options: Int = 0) {
@@ -123,6 +128,45 @@ class KeyboardServiceTest {
         next.create()
         until("same language again") { next.get().state.language == KeyLanguage.ARABIC }
         next.destroy()
+    }
+
+    @Test fun `it offers PASTE while something is copied, and has the app do it`() {
+        val clipboard = app.getSystemService(ClipboardManager::class.java)
+        clipboard.clearPrimaryClip()
+        val keyboard = controller.create().get()
+        keyboard.show(sentences)
+        assertFalse(keyboard.state.pastes)
+        clipboard.setPrimaryClip(ClipData.newPlainText("", "secret"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(keyboard.state.pastes)
+        keyboard.press(Press.Paste)
+        assertEquals(listOf(android.R.id.paste), pasted)
+        assertEquals("", text)
+
+        // Also in the next field, but not in a terminal; and copies made meanwhile are noticed.
+        keyboard.show(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        assertTrue(keyboard.state.pastes)
+        keyboard.show(InputType.TYPE_NULL)
+        assertFalse(keyboard.state.pastes)
+        keyboard.onFinishInputView(true)
+        clipboard.clearPrimaryClip()
+        keyboard.show(sentences)
+        assertFalse(keyboard.state.pastes)
+        controller.destroy()
+    }
+
+    @Test fun `emoji go to the app, and the page stays open for more`() {
+        val keyboard = controller.create().get()
+        keyboard.show(sentences)
+        keyboard.press(Press.Turn(Page.EMOJI))
+        keyboard.press(Press.Type("😀"))
+        keyboard.press(Press.Sheet(1))
+        keyboard.press(Press.Type("😶"))
+        assertEquals("😀😶", text)
+        assertEquals(Page.EMOJI to 1, keyboard.state.page to keyboard.state.sheet)
+        keyboard.press(Press.Delete)
+        assertEquals("😀", text)
+        controller.destroy()
     }
 
     @Test fun `it knows whether it is added and chosen`() {

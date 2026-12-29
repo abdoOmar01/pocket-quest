@@ -14,10 +14,16 @@ sealed interface Press {
     /** To the next language. Holding it opens Android's list of keyboards. */
     data object Language : Press
     data class Turn(val page: Page) : Press
+
+    /** To one of the sheets of emoji. */
+    data class Sheet(val index: Int) : Press
+
+    /** Asks the app to paste what was copied last. The keyboard never reads it. */
+    data object Paste : Press
 }
 
 /** The faces of the keyboard. The last three are number pads. */
-enum class Page { LETTERS, SYMBOLS, MORE, NUMBERS, PHONE, DATE }
+enum class Page { LETTERS, SYMBOLS, MORE, EMOJI, NUMBERS, PHONE, DATE }
 
 /** Something a key can type: [text], shown as [label]. Harakat need something to sit on, so theirs differ. */
 data class Choice(val text: String, val label: String = text) {
@@ -29,7 +35,7 @@ data class Choice(val text: String, val label: String = text) {
 
 /**
  * A key, [width] columns wide. [holds] is what holding it offers, the likeliest first. [spoken] is what
- * TalkBack says when [label] is no word or letter.
+ * TalkBack says when [label] is no word or letter. The label of an [emoji] key is drawn as a picture.
  */
 data class Key(
     val press: Press,
@@ -37,6 +43,7 @@ data class Key(
     val holds: List<Choice> = emptyList(),
     val width: Float = 1f,
     val spoken: String = label,
+    val emoji: Boolean = false,
 ) {
     /** What it types with one tap, if it is a key for typing. */
     val choice: Choice? get() = (press as? Press.Type)?.let { Choice(it.text, label) }
@@ -60,13 +67,14 @@ object KeyLayouts {
         "‘" to "Opening single quote", "’" to "Closing single quote", "٪" to "Arabic percent",
     )
 
-    /** The keys of [page]. [corner] is what a web or email field has in place of the comma. */
-    fun rows(page: Page, language: KeyLanguage, corner: String? = null): List<List<Key>> {
+    /** The keys of [page]. [corner] is what a web or email field has in place of the comma, [sheet] the open one of the emoji. */
+    fun rows(page: Page, language: KeyLanguage, corner: String? = null, sheet: Int = 0): List<List<Key>> {
         val arabic = language == KeyLanguage.ARABIC
         return when (page) {
-            Page.LETTERS -> (if (arabic) arabicLetters else englishLetters) + listOf(bottom(Page.SYMBOLS, arabic, corner, if (arabic) 5f else 4f))
-            Page.SYMBOLS -> symbols(arabic) + listOf(bottom(Page.LETTERS, arabic, corner, 4f))
-            Page.MORE -> more(arabic) + listOf(bottom(Page.LETTERS, arabic, corner, 4f))
+            Page.LETTERS -> (if (arabic) arabicLetters else englishLetters) + listOf(bottom(Page.SYMBOLS, arabic, corner, if (arabic) 4f else 3f))
+            Page.SYMBOLS -> symbols(arabic) + listOf(bottom(Page.LETTERS, arabic, corner, 3f))
+            Page.MORE -> more(arabic) + listOf(bottom(Page.LETTERS, arabic, corner, 3f))
+            Page.EMOJI -> Emoji.sheets[sheet].rows + listOf(underEmoji(sheet, arabic))
             Page.NUMBERS -> pad("-", "+", ".", ",")
             Page.PHONE -> pad("+", null, "*", "#")
             Page.DATE -> pad("/", ":", ".", "-")
@@ -98,14 +106,12 @@ object KeyLayouts {
 
     private val harakat = "\u064E\u064F\u0650\u0652\u0651\u064B\u064C\u064D".map { Choice("$it", "ـ$it") }
 
+    private fun toLetters(arabic: Boolean) = Key(Press.Turn(Page.LETTERS), if (arabic) "ابج" else "ABC", width = 1.5f, spoken = "Letters")
+
     private fun bottom(turn: Page, arabic: Boolean, corner: String?, space: Float): List<Key> = listOf(
-        Key(
-            Press.Turn(turn),
-            label = if (turn == Page.SYMBOLS) "?123" else if (arabic) "ابج" else "ABC",
-            width = 1.5f,
-            spoken = if (turn == Page.SYMBOLS) "Numbers and symbols" else "Letters",
-        ),
+        if (turn == Page.SYMBOLS) Key(Press.Turn(turn), "?123", width = 1.5f, spoken = "Numbers and symbols") else toLetters(arabic),
         Key(Press.Language, spoken = if (arabic) "Switch to English" else "Switch to Arabic"),
+        Key(Press.Turn(Page.EMOJI), spoken = "Emoji"),
         when {
             corner != null -> type(corner, ",", ":", "-", "_")
             arabic -> type("،", "؛", "؟", "!", ":")
@@ -115,6 +121,26 @@ object KeyLayouts {
         if (arabic) type(".").copy(holds = harakat + listOf(Choice("ـ"), Choice("؟"))) else type(".", "?", "!", "'", "\"", "-"),
         enter(1.5f),
     )
+
+    /** The arrows go round. */
+    private fun underEmoji(sheet: Int, arabic: Boolean): List<Key> {
+        val all = Emoji.sheets.size
+        return listOf(
+            toLetters(arabic),
+            Key(Press.Sheet((sheet + all - 1) % all), "<", spoken = "Previous emoji"),
+            Key(Press.Sheet((sheet + 1) % all), ">", spoken = "More emoji"),
+            Key(Press.Space, width = 2f, spoken = "Space"),
+            delete(1f),
+            enter(1.5f),
+        )
+    }
+
+    /** A tab for each group of emoji, for the strip above the keys. */
+    val tabs: List<Key> by lazy {
+        EmojiGroup.entries.map { Key(Press.Sheet(Emoji.first(it)), it.emoji.first(), spoken = it.spoken, emoji = true) }
+    }
+
+    val paste = Key(Press.Paste, "PASTE", spoken = "Paste")
 
     private fun symbols(arabic: Boolean) = listOf(
         if (arabic) letters("١:1 ٢:2 ٣:3 ٤:4 ٥:5 ٦:6 ٧:7 ٨:8 ٩:9 ٠:0") else letters("1 2 3 4 5 6 7 8 9 0"),
@@ -149,5 +175,5 @@ object KeyLayouts {
     )
 
     /** What TalkBack says for [text]. */
-    fun nameOf(text: String): String = names[text] ?: text
+    fun nameOf(text: String): String = names[text] ?: Emoji.toneOf(text) ?: text
 }

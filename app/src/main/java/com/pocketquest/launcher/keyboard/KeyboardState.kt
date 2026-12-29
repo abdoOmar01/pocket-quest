@@ -90,26 +90,33 @@ data class Field(
 /** Capitals: none, for the next letter, or until it is switched off. */
 enum class Shift { OFF, ONCE, LOCK }
 
-/** What the keyboard shows. It holds nothing of what is typed. */
+/** What the keyboard shows. It holds nothing of what is typed or copied. */
 data class KeyboardState(
     val field: Field = Field(),
     val language: KeyLanguage = KeyLanguage.ENGLISH,
     val page: Page = field.page,
     val shift: Shift = Shift.OFF,
+    /** The open one of [Emoji.sheets]. */
+    val sheet: Int = 0,
+    /** Something was copied, whatever it is. */
+    val copied: Boolean = false,
     /** The player chose [shift]: automatic capitals wait until something is typed. */
     private val byHand: Boolean = false,
     /** When shift was last tapped, to tell a double tap; 0 for not lately. */
     private val shiftedAt: Long = 0,
 ) {
     val rows: List<List<Key>>
-        get() = KeyLayouts.rows(page, language, this.field.corner)
+        get() = KeyLayouts.rows(page, language, this.field.corner, sheet)
+
+    /** Terminals and games get real keys and know no pasting. */
+    val pastes: Boolean get() = copied && !this.field.raw
 
     /** Letters come out as capitals. */
     val raised: Boolean get() = shift != Shift.OFF && page == Page.LETTERS && language == KeyLanguage.ENGLISH
 
     /** A field was opened, with the [saved] language. [again]: it is still the same one, so the page stays. */
     fun open(next: Field, saved: KeyLanguage, again: Boolean): KeyboardState =
-        if (again && next.page == field.page) copy(field = next) else KeyboardState(next, if (next.latin) KeyLanguage.ENGLISH else saved)
+        if (again && next.page == field.page) copy(field = next) else KeyboardState(next, if (next.latin) KeyLanguage.ENGLISH else saved, copied = copied)
 
     fun tapShift(now: Long): KeyboardState = when {
         shift == Shift.LOCK -> copy(shift = Shift.OFF, byHand = true, shiftedAt = 0)
@@ -125,6 +132,8 @@ data class KeyboardState(
         if (byHand || shift == Shift.LOCK) this else copy(shift = if (capital) Shift.ONCE else Shift.OFF)
 
     fun turnTo(next: Page): KeyboardState = copy(page = next)
+
+    fun turnTo(sheet: Press.Sheet): KeyboardState = copy(sheet = sheet.index)
 
     /** The next language, on its letters. */
     fun nextLanguage(): KeyboardState =

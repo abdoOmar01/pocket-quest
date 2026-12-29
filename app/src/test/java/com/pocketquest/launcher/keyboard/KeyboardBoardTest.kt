@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -31,9 +32,12 @@ import com.pocketquest.launcher.model.KeyLanguage
 import com.pocketquest.launcher.model.Land
 import com.pocketquest.launcher.model.MoonPhase
 import com.pocketquest.launcher.model.WindowPalette
+import com.pocketquest.launcher.pixel.EmojiArt
+import com.pocketquest.launcher.pixel.PixelArt
 import com.pocketquest.launcher.ui.components.SkyView
 import com.pocketquest.launcher.ui.components.skyView
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -76,13 +80,14 @@ class KeyboardBoardTest {
         palette: WindowPalette = WindowPalette.AZURE,
         fontScale: Float = 1f,
         direction: LayoutDirection = LayoutDirection.Ltr,
+        pixelEmoji: Boolean = true,
     ) {
         state = with
         rule.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale), LocalLayoutDirection provides direction) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    KeyboardBoard(state, palette, view, taps, Modifier.testTag("board"))
+                    KeyboardBoard(state, palette, view, taps, Modifier.testTag("board"), pixelEmoji)
                 }
             }
         }
@@ -113,6 +118,13 @@ class KeyboardBoardTest {
 
     private fun pass(millis: Long) = rule.mainClock.advanceTimeBy(millis)
 
+    /** The pictures of the open sheet and the tabs are made in the background. */
+    private fun emojiDrawn(pixel: Boolean = true) {
+        val shown = (state.rows.flatten() + KeyLayouts.tabs).filter { it.emoji }.map { it.label }
+        rule.waitUntil(20_000) { shown.all { EmojiArt.ready(it, pixel) != null } }
+        rule.waitForIdle()
+    }
+
     // ---- Pictures ----
 
     @Test fun english() {
@@ -142,6 +154,57 @@ class KeyboardBoardTest {
         state = state.turnTo(Page.MORE)
         rule.waitForIdle()
         snap("206-keys-more-arabic")
+    }
+
+    @Test fun emoji() {
+        show(KeyboardState(copied = true).turnTo(Page.EMOJI))
+        for (sheet in Emoji.sheets.indices) {
+            state = state.turnTo(Press.Sheet(sheet))
+            rule.waitForIdle()
+            emojiDrawn()
+            snap("224-keys-emoji-$sheet")
+        }
+    }
+
+    /** Drawn from a font for text, one would be black on black. */
+    @Test fun `every emoji is a picture`() = runBlocking {
+        for (text in EmojiGroup.entries.flatMap { it.emoji }) {
+            val picture = EmojiArt.of(text, pixel = true).asAndroidBitmap()
+            val pixels = IntArray(picture.width * picture.height).also { picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height) }
+            val drawn = pixels.filter { it != 0 && it != PixelArt.INK }
+            assertTrue("$text has ${drawn.size} pixels in ${drawn.toSet().size} colors", drawn.size > 30 && drawn.toSet().size > 1)
+        }
+    }
+
+    @Test fun emojiAsTheyAre() {
+        show(KeyboardState().turnTo(Page.EMOJI), pixelEmoji = false)
+        emojiDrawn(pixel = false)
+        snap("225-keys-emoji-original")
+    }
+
+    @Test fun emojiNarrowAndLarge() {
+        RuntimeEnvironment.setQualifiers("w320dp-h533dp-hdpi")
+        show(KeyboardState(language = KeyLanguage.ARABIC, copied = true).turnTo(Page.EMOJI), fontScale = 2f)
+        emojiDrawn()
+        snap("226-keys-emoji-narrow")
+    }
+
+    @Test fun emojiLandscape() {
+        RuntimeEnvironment.setQualifiers("w844dp-h390dp-land-xhdpi")
+        show(KeyboardState(copied = true).turnTo(Page.EMOJI))
+        emojiDrawn()
+        snap("227-keys-emoji-landscape")
+        rule.onNodeWithContentDescription("Food and drink").assertDoesNotExist()
+        fingers { down(at("Paste")); up() }
+        assertEquals(listOf<Press>(Press.Paste), pressed)
+    }
+
+    @Test fun paste() {
+        show(KeyboardState(copied = true))
+        snap("228-keys-paste")
+        state = KeyboardState(Field.of(InputType.TYPE_CLASS_NUMBER, EditorInfo.IME_ACTION_NEXT), copied = true)
+        rule.waitForIdle()
+        snap("229-keys-paste-numbers")
     }
 
     @Test fun pads() {
@@ -351,6 +414,43 @@ class KeyboardBoardTest {
         view.draw(Canvas(all))
         val top = rule.onNodeWithTag("board").fetchSemanticsNode().boundsInRoot.top.toInt()
         return Bitmap.createBitmap(all, 0, top, all.width, (30 * rule.density.density).toInt())
+    }
+
+    @Test fun `PASTE is there only while something is copied, and works on lifting`() {
+        show()
+        rule.onNodeWithContentDescription("Paste").assertDoesNotExist()
+        state = state.copy(copied = true)
+        rule.waitForIdle()
+        fingers { down(at("Paste")) }
+        assertEquals(emptyList<Press>(), pressed)
+        fingers { up() }
+        assertEquals(listOf<Press>(Press.Paste), pressed)
+    }
+
+    @Test fun `a finger that lands a little above p doesn't paste`() {
+        show(KeyboardState(copied = true))
+        val p = rule.onNodeWithContentDescription("p").fetchSemanticsNode().boundsInRoot
+        val board = rule.onNodeWithTag("board").fetchSemanticsNode().boundsInRoot
+        fingers { down(Offset(p.center.x, p.top - 8f) - board.topLeft); up() }
+        assertEquals("p", typed)
+    }
+
+    @Test fun `emoji are typed, held for a skin color, and found by tabs`() {
+        show(KeyboardState().turnTo(Page.EMOJI))
+        fingers { down(at("Grinning face")); up() }
+        fingers { down(at("Hands and hearts")); up() }
+        assertEquals("😀<${Press.Sheet(Emoji.first(EmojiGroup.HANDS))}>", typed)
+        state = state.turnTo(pressed.last() as Press.Sheet)
+        rule.waitForIdle()
+        pressed.clear()
+        fingers { down(at("Thumbs up sign")) }
+        pass(BoardTouch.HOLD_MILLIS + 50)
+        rule.waitUntil(20_000) { EmojiArt.ready("👍🏿", true) != null }
+        rule.waitForIdle()
+        snap("231-keys-emoji-hold")
+        fingers { up() }
+        assertEquals("👍🏻", typed)
+        assertTrue(rule.onNodeWithContentDescription("Hands and hearts").fetchSemanticsNode().config[SemanticsProperties.Selected])
     }
 
     @Test fun `passwords are never shown big above the key`() {

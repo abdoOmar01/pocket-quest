@@ -30,6 +30,7 @@ enum class Consent(val title: String, val intro: String, val uses: List<String>,
         listOf(
             "This one hands what you type to the app you type in.",
             "To delete, and to know when a capital or a full stop is due, it looks at the text beside the cursor.",
+            "PASTE asks that app to paste. What you copied is not read here.",
         ),
         "It stores nothing you type, keeps no list of your words, and sends none of it anywhere.",
     ),
