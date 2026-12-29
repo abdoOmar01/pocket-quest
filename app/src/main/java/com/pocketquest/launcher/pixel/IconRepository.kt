@@ -20,7 +20,12 @@ import java.security.MessageDigest
 /** Loads app icons, pixelated or original, with a memory cache and a disk cache for pixel art. */
 class IconRepository(cacheDir: File, private val apps: AppRepository) {
     private val memory = LruCache<String, ImageBitmap>(256)
-    private val dir = File(cacheDir, "pixel-icons-v1").apply { mkdirs() }
+
+    /** A new name whenever [PixelArt] draws differently. The icons drawn before go. */
+    private val dir = File(cacheDir, "pixel-icons-v2").apply {
+        File(cacheDir, "pixel-icons-v1").deleteRecursively()
+        mkdirs()
+    }
 
     suspend fun icon(app: AppEntry, pixel: Boolean): ImageBitmap? = withContext(Dispatchers.IO) {
         val key = "${if (pixel) "px" else "og"}|${app.key}|${apps.versionStamp(app)}"

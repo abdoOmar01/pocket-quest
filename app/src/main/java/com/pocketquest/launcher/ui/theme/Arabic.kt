@@ -5,9 +5,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.em
@@ -64,7 +61,4 @@ object Arabic {
 
     /** 19 of 16 pixels: Pocket Naskh's highest and lowest rows. */
     private const val LINE = 19 / 16f
-
-    /** For text fields, which are all in VT323. */
-    val whileTyping = VisualTransformation { TransformedText(inPixels(it.text, Retro.body()), OffsetMapping.Identity) }
 }

@@ -29,7 +29,7 @@ offers a tool to send it encrypted). Then the APK from GitHub and the app from P
 either can update the other. If Google makes a new key, people who installed from GitHub have to uninstall first, and lose their
 party and levels. This can't be changed later without trouble, so do it before the first upload.
 
-Upload `pocket-quest-v0.12.0.aab` from the GitHub release. Not the APK.
+Upload `pocket-quest-v0.13.0.aab` from the GitHub release. Not the APK.
 
 ## 3. Store listing
 

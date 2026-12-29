@@ -6,7 +6,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pocketquest.launcher.model.HomePart
 import com.pocketquest.launcher.model.KeyLanguage
 import com.pocketquest.launcher.model.Land
 import com.pocketquest.launcher.model.LogEntry
@@ -53,6 +55,7 @@ class SettingsStore(private val context: Context) {
         val keySound = booleanPreferencesKey("key_sound")
         val keyBuzz = booleanPreferencesKey("key_buzz")
         val keyScene = booleanPreferencesKey("key_scene")
+        val hiddenParts = stringSetPreferencesKey("hidden_parts")
         val party = stringPreferencesKey("party")
         val hidden = stringPreferencesKey("hidden")
         val widgets = stringPreferencesKey("widgets")
@@ -110,6 +113,7 @@ class SettingsStore(private val context: Context) {
             keySound = this[Keys.keySound] ?: true,
             keyBuzz = this[Keys.keyBuzz] ?: true,
             keyScene = this[Keys.keyScene] ?: true,
+            hiddenParts = this[Keys.hiddenParts].orEmpty().let { names -> HomePart.entries.filter { it.name in names }.toSet() },
         ),
         party = this[Keys.party]?.let(::decodeKeys),
         launches = decodeCounts(this[Keys.launches].orEmpty()),
@@ -151,6 +155,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.keySound] = next.keySound
             p[Keys.keyBuzz] = next.keyBuzz
             p[Keys.keyScene] = next.keyScene
+            p[Keys.hiddenParts] = next.hiddenParts.map { it.name }.toSet()
         }
     }
 

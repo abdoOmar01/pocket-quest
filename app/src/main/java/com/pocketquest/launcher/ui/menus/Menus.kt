@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,17 +25,14 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,16 +42,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -79,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import com.pocketquest.launcher.model.Alphabet
 import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.AppShortcut
+import com.pocketquest.launcher.model.HomePart
 import com.pocketquest.launcher.model.ItemAction
 import com.pocketquest.launcher.model.KeyboardStatus
 import com.pocketquest.launcher.model.Land
@@ -97,8 +86,11 @@ import com.pocketquest.launcher.model.WindowPalette
 import com.pocketquest.launcher.pixel.Sprites
 import com.pocketquest.launcher.ui.components.AppIcon
 import com.pocketquest.launcher.ui.components.BardRow
+import com.pocketquest.launcher.ui.components.FilledLine
+import com.pocketquest.launcher.ui.components.FiveColumns
 import com.pocketquest.launcher.ui.components.LandPreview
 import com.pocketquest.launcher.ui.components.PixelBar
+import com.pocketquest.launcher.ui.components.PixelField
 import com.pocketquest.launcher.ui.components.PixelHand
 import com.pocketquest.launcher.ui.components.PixelPress
 import com.pocketquest.launcher.ui.components.PixelSwitch
@@ -108,15 +100,14 @@ import com.pocketquest.launcher.ui.components.SkillIcon
 import com.pocketquest.launcher.ui.components.SpriteImage
 import com.pocketquest.launcher.ui.components.Txt
 import com.pocketquest.launcher.ui.components.blockTouches
-import com.pocketquest.launcher.ui.components.calm
 import com.pocketquest.launcher.ui.components.currentMoon
 import com.pocketquest.launcher.ui.components.inset
+import com.pocketquest.launcher.ui.components.keptInView
 import com.pocketquest.launcher.ui.components.retroClick
 import com.pocketquest.launcher.ui.components.retroWindow
 import com.pocketquest.launcher.ui.theme.Arabic
 import com.pocketquest.launcher.ui.theme.Retro
 import java.text.NumberFormat
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -158,46 +149,43 @@ fun MenuWindow(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier, w
 
 @Composable
 private fun ColumnScope.ItemsMenu(state: UiState, onEvent: (UiEvent) -> Unit, pouches: Boolean) {
-    val search = remember { FocusRequester() }
     val focus = LocalFocusManager.current
-    if (state.settings.searchKeyboard) {
-        LaunchedEffect(Unit) { search.requestFocus() }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Txt("FIND ITEM", Retro.label(9.sp, Retro.Mist))
-        Box(
-            Modifier
-                .weight(1f)
-                .height(40.dp)
-                .background(Retro.Ink, RoundedCornerShape(3.dp))
-                .border(2.dp, Retro.Steel, RoundedCornerShape(3.dp))
-                .padding(horizontal = 10.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (state.query.isEmpty()) Txt("type a name", Retro.body(22.sp, Retro.Slate), Modifier.padding(start = 6.dp))
-            BasicTextField(
-                value = state.query,
-                onValueChange = { onEvent(UiEvent.Query(it)) },
-                singleLine = true,
-                textStyle = Retro.body(22.sp),
-                visualTransformation = Arabic.whileTyping,
-                cursorBrush = SolidColor(Retro.Gold),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Go,
-                ),
-                keyboardActions = KeyboardActions(onGo = { onEvent(UiEvent.UseTopResult) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(search).semantics { contentDescription = "Find item" },
-            )
+    val hiddenCount = state.hiddenCount
+    val countHidden = hiddenCount > 0 || state.showHidden
+    FiveColumns(if (countHidden) 4 else 5, 1) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Txt("FIND ITEM", Retro.label(9.sp, Retro.Mist))
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .background(Retro.Ink, RoundedCornerShape(4.dp))
+                    .border(2.dp, Retro.Steel, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                PixelField(
+                    value = state.query,
+                    onChange = { onEvent(UiEvent.Query(it)) },
+                    hint = "type a name",
+                    description = "Find item",
+                    options = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Go,
+                    ),
+                    onEnter = { onEvent(UiEvent.UseTopResult) },
+                    focusOn = Unit.takeIf { state.settings.searchKeyboard },
+                )
+            }
         }
-        val hiddenCount = state.hiddenCount
-        if (hiddenCount > 0 || state.showHidden) {
+        if (countHidden) {
             RetroButton(
                 "HID $hiddenCount",
                 selected = state.showHidden,
                 size = 8.sp,
                 description = if (state.showHidden) "Stop showing hidden items" else "Show $hiddenCount hidden items",
+                padding = 2.dp,
             ) { onEvent(UiEvent.ToggleShowHidden) }
         }
     }
@@ -279,55 +267,55 @@ private fun Pouches(state: UiState, onEvent: (UiEvent) -> Unit) {
     if (pouch != null && state.editingPouch) PouchEditor(pouch, onEvent) else PouchRow(state, pouch, onEvent)
 }
 
-/** ALL, each pouch, and + NEW. The open pouch gets an EDIT button beside it. */
+/** ALL and each pouch, then + NEW and, for the open pouch, EDIT: right above INFO and DROP, and as wide. */
 @Composable
 private fun PouchRow(state: UiState, open: Pouch?, onEvent: (UiEvent) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (state.pouches.isNotEmpty()) {
-                RetroButton("ALL", selected = open == null, size = 8.sp, description = "Show all items") { onEvent(UiEvent.OpenPouch(null)) }
-            }
-            state.pouches.forEach { p ->
-                RetroButton(p.displayName, selected = p.id == open?.id, size = 8.sp, description = "Open pouch ${p.displayName}") {
-                    onEvent(UiEvent.OpenPouch(p.id))
+    if (state.pouches.isEmpty()) {
+        RetroButton("+ NEW POUCH", Modifier.fillMaxWidth(), size = 8.sp, description = "New pouch") { onEvent(UiEvent.NewPouch()) }
+        return
+    }
+    FiveColumns(if (open == null) 4 else 3, 1, 1) {
+        // Another key, another width: the open pouch may have to come into view again.
+        key(open?.id) {
+            FilledLine {
+                RetroButton("ALL", Modifier.keptInView(open == null), selected = open == null, size = 8.sp, description = "Show all items") { onEvent(UiEvent.OpenPouch(null)) }
+                state.pouches.forEach { p ->
+                    RetroButton(p.displayName, Modifier.keptInView(p.id == open?.id), selected = p.id == open?.id, size = 8.sp, description = "Open pouch ${p.displayName}") {
+                        onEvent(UiEvent.OpenPouch(p.id))
+                    }
                 }
             }
-            RetroButton(if (state.pouches.isEmpty()) "+ NEW POUCH" else "+ NEW", size = 8.sp, description = "New pouch") { onEvent(UiEvent.NewPouch()) }
         }
-        if (open != null) RetroButton("EDIT", size = 8.sp, description = "Rename or delete ${open.displayName}") { onEvent(UiEvent.ToggleEditPouch) }
+        RetroButton("+ NEW", size = 8.sp, description = "New pouch", padding = 2.dp) { onEvent(UiEvent.NewPouch()) }
+        if (open != null) RetroButton("EDIT", size = 8.sp, description = "Rename or delete ${open.displayName}", padding = 2.dp) { onEvent(UiEvent.ToggleEditPouch) }
     }
 }
 
 /** The open pouch's name, ready to type, with DONE and DELETE. */
 @Composable
 private fun PouchEditor(pouch: Pouch, onEvent: (UiEvent) -> Unit) {
-    val name = remember { FocusRequester() }
-    LaunchedEffect(pouch.id) { name.requestFocus() }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FiveColumns(3, 1, 1) {
         Box(
             Modifier
-                .weight(1f)
                 .height(44.dp)
                 .background(Retro.Ink, RoundedCornerShape(4.dp))
                 .border(2.dp, Retro.Gold, RoundedCornerShape(4.dp))
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (pouch.name.isEmpty()) Txt("name it", Retro.body(22.sp, Retro.Slate), Modifier.padding(start = 6.dp))
-            BasicTextField(
+            PixelField(
                 value = pouch.name,
-                onValueChange = { onEvent(UiEvent.RenamePouch(pouch.id, it)) },
-                singleLine = true,
-                textStyle = Retro.body(22.sp),
-                visualTransformation = Arabic.whileTyping,
-                cursorBrush = SolidColor(Retro.Gold),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onEvent(UiEvent.ToggleEditPouch) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(name).semantics { contentDescription = "Pouch name" },
+                onChange = { onEvent(UiEvent.RenamePouch(pouch.id, it)) },
+                hint = "name it",
+                description = "Pouch name",
+                options = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                onEnter = { onEvent(UiEvent.ToggleEditPouch) },
+                focusOn = pouch.id,
+                maxLength = Pouch.MAX_NAME,
             )
         }
-        RetroButton("DONE", size = 8.sp) { onEvent(UiEvent.ToggleEditPouch) }
-        RetroButton("DELETE", size = 8.sp, description = "Delete ${pouch.displayName}; its items stay in the bag") { onEvent(UiEvent.DeletePouch(pouch.id)) }
+        RetroButton("DONE", size = 8.sp, padding = 2.dp) { onEvent(UiEvent.ToggleEditPouch) }
+        RetroButton("DELETE", size = 8.sp, description = "Delete ${pouch.displayName}; its items stay in the bag", padding = 2.dp) { onEvent(UiEvent.DeletePouch(pouch.id)) }
     }
 }
 
@@ -338,14 +326,20 @@ private fun PouchPicker(app: AppEntry, state: UiState, onEvent: (UiEvent) -> Uni
     val summary = if (inside.isEmpty()) "POUCH" else "POUCH: " + inside.joinToString(", ") { it.displayName }
     RetroButton(summary, Modifier.fillMaxWidth(), selected = state.choosingPouch, size = 8.sp) { onEvent(UiEvent.ToggleChoosePouch) }
     if (!state.choosingPouch) return
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        state.pouches.forEach { p ->
-            val on = app.key in p.keys
-            RetroButton(p.displayName, selected = on, size = 8.sp, description = if (on) "Take out of ${p.displayName}" else "Put in ${p.displayName}") {
-                onEvent(UiEvent.TogglePouch(app, p.id))
+    if (state.pouches.isEmpty()) {
+        RetroButton("+ NEW POUCH", Modifier.fillMaxWidth(), size = 8.sp, description = "Put in a new pouch") { onEvent(UiEvent.NewPouch(app)) }
+        return
+    }
+    FiveColumns(4, 1) {
+        FilledLine {
+            state.pouches.forEach { p ->
+                val on = app.key in p.keys
+                RetroButton(p.displayName, selected = on, size = 8.sp, description = if (on) "Take out of ${p.displayName}" else "Put in ${p.displayName}") {
+                    onEvent(UiEvent.TogglePouch(app, p.id))
+                }
             }
         }
-        RetroButton("+ NEW", size = 8.sp, description = "Put in a new pouch") { onEvent(UiEvent.NewPouch(app)) }
+        RetroButton("+ NEW", size = 8.sp, description = "Put in a new pouch", padding = 2.dp) { onEvent(UiEvent.NewPouch(app)) }
     }
 }
 
@@ -439,7 +433,7 @@ private fun LetterStrip(
 private fun ActionButtons(app: AppEntry?, state: UiState, onEvent: (UiEvent) -> Unit) {
     val inParty = app != null && state.party.any { it.key == app.key }
     val hidden = app != null && app.key in state.hidden
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    FiveColumns(1, 1, 1, 1, 1) {
         listOf(
             ItemAction.USE,
             if (inParty) ItemAction.REMOVE else ItemAction.EQUIP,
@@ -447,7 +441,7 @@ private fun ActionButtons(app: AppEntry?, state: UiState, onEvent: (UiEvent) -> 
             ItemAction.INFO,
             ItemAction.DROP,
         ).forEach { action ->
-            RetroButton(action.title, Modifier.weight(1f), enabled = app != null, size = 8.sp, padding = 2.dp) {
+            RetroButton(action.title, enabled = app != null, size = 8.sp, padding = 2.dp) {
                 onEvent(UiEvent.Act(action, app))
             }
         }
@@ -474,90 +468,11 @@ fun ActionWindow(app: AppEntry, state: UiState, onEvent: (UiEvent) -> Unit, modi
     }
 }
 
-private fun spellSprite(spell: Spell, lit: Boolean) = when (spell) {
-    Spell.LIGHT -> if (lit) Sprites.lightOn else Sprites.light
-    Spell.ALARM -> Sprites.alarm
-    Spell.SNAP -> Sprites.camera
-    Spell.SCRY -> Sprites.orb
-    Spell.SUMMON -> Sprites.phone
-}
-
-/** Behind each spell's picture: dark enough for its colors, light enough for its outline. */
-private fun spellColor(spell: Spell, lit: Boolean) = when (spell) {
-    Spell.LIGHT -> if (lit) Color(0xFF7A5C10) else Color(0xFF5A4410)
-    Spell.ALARM -> Color(0xFF5A1820)
-    Spell.SNAP -> Color(0xFF183C78)
-    Spell.SCRY -> Color(0xFF3A1C6A)
-    Spell.SUMMON -> Color(0xFF124A2A)
-}
-
-/** A spell's picture on a tile of its own color. Each [cast] sets off a few sparks. */
-@Composable
-private fun SpellTile(spell: Spell, lit: Boolean, cast: Int) {
-    val still = calm()
-    var spark by remember { mutableIntStateOf(SPARKS) }
-    LaunchedEffect(cast) {
-        if (cast == 0 || still) return@LaunchedEffect
-        for (step in 0..SPARKS) {
-            spark = step
-            delay(SPARK_MILLIS)
-        }
-    }
-    val tile = spellColor(spell, lit)
-    Box(
-        Modifier
-            .background(tile, RoundedCornerShape(3.dp))
-            .border(2.dp, lerp(tile, Color.White, 0.35f), RoundedCornerShape(3.dp))
-            .drawWithContent {
-                drawContent()
-                if (spark >= SPARKS) return@drawWithContent
-                val px = 2.dp.toPx()
-                // Small crosses that fly from the middle to the corners, and shrink on the way.
-                for ((x, y) in SPARK_WAYS) {
-                    val at = center + Offset(x * (6 + spark * 3) * px / 2, y * (6 + spark * 3) * px / 2)
-                    val arm = if (spark < SPARKS / 2) 1 else 0
-                    drawRect(Color(0xFFFFF8D0), at - Offset((arm + 0.5f) * px, px / 2), Size((2 * arm + 1) * px, px))
-                    drawRect(Color(0xFFFFF8D0), at - Offset(px / 2, (arm + 0.5f) * px), Size(px, (2 * arm + 1) * px))
-                }
-            }
-            .padding(2.dp),
-    ) { SpriteImage(spellSprite(spell, lit), Modifier.size(40.dp)) }
-}
-
-private const val SPARKS = 6
-private const val SPARK_MILLIS = 50L
-private val SPARK_WAYS = listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f, 0f to -1.3f)
-
 @Composable
 private fun ColumnScope.MagicMenu(state: UiState, onEvent: (UiEvent) -> Unit) {
     ScrollPane(Modifier.weight(1f)) {
         SectionTitle("SPELLS", first = true)
-        Spell.entries.forEach { spell ->
-            var cast by remember { mutableIntStateOf(0) }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 60.dp)
-                    .inset()
-                    .border(2.dp, Retro.Steel, RoundedCornerShape(4.dp))
-                    .retroClick("Cast ${spell.title}") {
-                        cast++
-                        onEvent(UiEvent.Cast(spell))
-                    }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SpellTile(spell, lit = spell == Spell.LIGHT && state.torchOn, cast)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Txt(spell.title, Retro.label(11.sp, Retro.Gold))
-                    Txt(spell.description, Retro.body(20.sp, Retro.Mist))
-                }
-                if (spell == Spell.LIGHT) {
-                    Txt(if (state.torchOn) "ON" else "OFF", Retro.label(9.sp, if (state.torchOn) Retro.Gold else Retro.Mist))
-                }
-            }
-        }
+        Spell.entries.forEach { spell -> SpellRow(spell, state.torchOn, state.casting) { onEvent(UiEvent.Cast(spell)) } }
         PartySkills(state, onEvent)
     }
 }
@@ -661,6 +576,13 @@ private fun ColumnScope.EquipMenu(state: UiState, onEvent: (UiEvent) -> Unit) {
         SectionTitle("HOME SCREEN")
         ChoiceRow("PARTY SIZE", "On the home screen", Settings.PARTY_SIZES.map { "$it" to (s.partySize == it) }) {
             onEvent(UiEvent.SetPartySize(Settings.PARTY_SIZES[it]))
+        }
+        HomePart.entries.forEach { part ->
+            if (part == HomePart.GUIDE) {
+                ChoiceRow(part.label, part.hint, listOf("ALWAYS" to s.shows(part), "WHEN NEEDED" to !s.shows(part))) { onEvent(UiEvent.ShowPart(part, it == 0)) }
+            } else {
+                SwitchRow(part.label, part.hint, s.shows(part)) { onEvent(UiEvent.ShowPart(part, it)) }
+            }
         }
         SwitchRow("BARD", "The song that is playing", s.bard) { onEvent(UiEvent.SetBard(it)) }
         SwitchRow("HIJRI DATE", "Under the date in TIME", s.hijri) { onEvent(UiEvent.SetHijri(it)) }

@@ -98,6 +98,14 @@ enum class Spell(val title: String, val description: String) {
     SUMMON("SUMMON", "Open the dialer"),
 }
 
+/** A spell that is being cast right now. [on] is false for a light that goes out; [number] tells two casts of one spell apart. */
+data class Casting(val spell: Spell, val on: Boolean, val number: Int) {
+    companion object {
+        /** So long its effect plays, before the app it opens covers it. */
+        const val MILLIS = 400L
+    }
+}
+
 enum class ItemAction(val title: String) {
     USE("USE"), EQUIP("EQUIP"), REMOVE("REMOVE"), INFO("INFO"), DROP("DROP"),
 
@@ -126,6 +134,17 @@ enum class KeyboardStatus {
 
 /** What the keyboard's letters are; its globe key goes to the next one. [label] is on the space bar. */
 enum class KeyLanguage(val label: String) { ENGLISH("English"), ARABIC("العربية") }
+
+/** What the player can take off the home screen. The party always stays. */
+enum class HomePart(val label: String, val hint: String) {
+    /** The only one that comes back by itself: it pops up when it has something to say that shows nowhere else. */
+    GUIDE("GUIDE", "Talks to you"),
+    SWIPE_HINT("SWIPE HINT", "The way to ITEMS"),
+    COMMANDS("COMMANDS", "While off, hold the sky"),
+    HUD("HP & XP", "Battery and steps"),
+    QUEST("NEXT QUEST", "Your next event"),
+    LETTERS("LETTERS & TIME", "Unread count and clock"),
+}
 
 data class Settings(
     val palette: WindowPalette = WindowPalette.AZURE,
@@ -164,7 +183,10 @@ data class Settings(
     val keyBuzz: Boolean = true,
     /** The scene shows behind the keys; off, they sit on the window color. */
     val keyScene: Boolean = true,
+    val hiddenParts: Set<HomePart> = emptySet(),
 ) {
+    fun shows(part: HomePart): Boolean = part !in hiddenParts
+
     /** Whether to keep still, given Android's own "Remove animations" setting. */
     fun reduceMotion(system: Boolean): Boolean = when (motion) {
         Motion.AUTO -> system
@@ -242,6 +264,8 @@ data class UiState(
     val message: String = "",
     /** The guide has more to say: tapping the dialogue box shows the next page or finishes. */
     val dialogueContinues: Boolean = false,
+    /** A guide that is not always there has popped up with [message]. */
+    val guideSpeaks: Boolean = false,
     val log: List<LogEntry> = emptyList(),
     /** Keys of apps kept out of ITEMS. */
     val hidden: Set<String> = emptySet(),
@@ -257,7 +281,10 @@ data class UiState(
     /** The window that asks for a yes before Android is asked for access. */
     val consent: Consent? = null,
     val launching: AppEntry? = null,
+    /** The list of commands that holding the sky opens, while their window is off. */
+    val choosingCommand: Boolean = false,
     val torchOn: Boolean = false,
+    val casting: Casting? = null,
     /** The notifications, while LETTERS is open; null until they are read, and whenever it is closed. */
     val letters: List<Letter>? = null,
     /** The letter that is unfolded, by key. */
@@ -324,7 +351,7 @@ data class UiState(
     fun home() = copy(
         menu = null, actionTarget = null, itemCursor = null, query = "", showHidden = false,
         openPouch = null, editingPouch = false, choosingPouch = false,
-        letters = null, letterCursor = null, reply = null, consent = null,
+        letters = null, letterCursor = null, reply = null, consent = null, choosingCommand = false,
     )
 }
 
@@ -387,6 +414,10 @@ sealed interface UiEvent {
 
     /** A double tap on the home screen, away from any window. */
     data object DoubleTapHome : UiEvent
+
+    /** A finger held on the home screen, away from any window. */
+    data object HoldSky : UiEvent
+    data class ShowPart(val part: HomePart, val on: Boolean) : UiEvent
     data class SetMotion(val motion: Motion) : UiEvent
 
     /** The XP goal; the ViewModel keeps it between [Settings.MIN_STEP_GOAL] and [Settings.MAX_STEP_GOAL]. */

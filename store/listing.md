@@ -31,6 +31,7 @@ A HOME SCREEN THAT WORKS
 • BARD: see and control the song that is playing
 • NEXT QUEST: your next calendar event
 • PORTAL: swipe left for your real Android widgets, in full color
+• Hide the windows you don't need, all but your party
 • Works on its side, with large text and with TalkBack
 
 A KEYBOARD TOO
@@ -43,6 +44,7 @@ YOUR LOOK
 • Six window colors, a CRT filter, pixel or original icons
 • A party of 4, 6 or 8
 • Arabic names and messages in a pixel font of their own, and a Hijri date if you want one
+• Spells with an effect and a sound of their own
 • Chiptune sounds that you can turn off
 
 PRIVATE

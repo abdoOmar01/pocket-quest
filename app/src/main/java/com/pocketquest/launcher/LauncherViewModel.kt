@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.text.format.DateFormat
+import android.view.accessibility.AccessibilityManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketquest.launcher.audio.Buzzer
@@ -32,10 +33,13 @@ import com.pocketquest.launcher.hud.systemReducedMotion
 import com.pocketquest.launcher.keyboard.KeyboardService
 import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.AppShortcut
+import com.pocketquest.launcher.model.Casting
 import com.pocketquest.launcher.model.Consent
 import com.pocketquest.launcher.model.Effect
+import com.pocketquest.launcher.model.EmojiFinder
 import com.pocketquest.launcher.model.Hijri
 import com.pocketquest.launcher.model.Hud
+import com.pocketquest.launcher.model.HomePart
 import com.pocketquest.launcher.model.ItemAction
 import com.pocketquest.launcher.model.KeyboardStatus
 import com.pocketquest.launcher.model.Land
@@ -87,6 +91,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
@@ -115,6 +120,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Multi-page guide text, RPG style: tap the box for the next page, then [afterPages] runs. */
     private var pages: List<String> = emptyList()
+    private var guideJob: Job? = null
     private var page = 0
     private var afterPages: (() -> Unit)? = null
     private var goldGuideShowing = false
@@ -269,7 +275,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             if (hasPermission(context, WeatherSource.PERMISSION)) {
                 refreshWeather()
             } else {
-                changeSettings("No location, no weather. Android's App info can allow it.") { it.copy(weather = false) }
+                changeSettings("No location, no weather. Android's App info can allow it.", quiet = false) { it.copy(weather = false) }
             }
         }
     }
@@ -325,7 +331,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 sfx(Sfx.SELECT, haptic = true)
                 val slot = _state.value.party.indexOfFirst { it.key == event.app.key }
                 _state.update { it.copy(actionTarget = event.app, choosingPouch = false, partyCursor = if (slot >= 0) slot else it.partyCursor) }
-                say("What will you do with ${event.app.displayName}?")
+                say("What will you do with ${event.app.displayName}?", quiet = true)
             }
             is UiEvent.OpenMenu -> openMenu(event.menu)
             UiEvent.Back -> back()
@@ -342,7 +348,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             is UiEvent.RenamePouch -> savePouches(
                 _state.value.pouches.map { p ->
-                    if (p.id == event.id) p.copy(name = event.name.replace('\n', ' ').take(Pouch.MAX_NAME)) else p
+                    if (p.id == event.id) p.copy(name = EmojiFinder.cut(event.name.replace('\n', ' '), Pouch.MAX_NAME)) else p
                 },
             )
             is UiEvent.DeletePouch -> {
@@ -360,6 +366,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             UiEvent.UseTopResult -> useTopResult()
             is UiEvent.SetSearchKeyboard -> changeSettings(
                 if (event.on) "ITEMS now opens ready to type." else "ITEMS now opens on the list.",
+                quiet = false,
             ) { it.copy(searchKeyboard = event.on) }
             is UiEvent.Cast -> cast(event.spell)
             is UiEvent.SetPalette -> changeSettings("Equipped ${event.palette.label} windows.") { it.copy(palette = event.palette) }
@@ -375,6 +382,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is UiEvent.SetHaptics -> changeSettings("Haptics ${onOff(event.on)}.") { it.copy(haptics = event.on) }
             is UiEvent.SetSingleTap -> changeSettings(
                 if (event.on) "Apps now open with a single tap." else "First tap selects, second tap opens.",
+                quiet = false,
             ) { it.copy(singleTapLaunch = event.on) }
             is UiEvent.SetPixelIcons -> changeSettings(
                 if (event.on) "Icons are now pixel art." else "Icons now look like the originals.",
@@ -392,6 +400,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             is UiEvent.SetDoubleTapLock -> setDoubleTapLock(event.on)
             UiEvent.DoubleTapHome -> doubleTapHome()
+            UiEvent.HoldSky -> holdSky()
+            is UiEvent.ShowPart -> showPart(event.part, event.on)
             is UiEvent.SetBard -> {
                 changeSettings(if (event.on) "A bard sings of what is playing." else "The bard takes a rest.") { it.copy(bard = event.on) }
                 refreshBard()
@@ -412,6 +422,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             is UiEvent.SetRotate -> changeSettings(
                 if (event.on) "The screen now turns with your phone." else "The screen now stays upright.",
+                quiet = false,
             ) { it.copy(rotate = event.on) }
             is UiEvent.SetStepGoal -> {
                 val goal = Settings.clampStepGoal(event.goal)
@@ -423,14 +434,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is UiEvent.SetHijriOffset -> {
                 val days = Settings.clampHijriOffset(event.days)
                 val today = Hijri.format(LocalDate.now(), days)
-                changeSettings(if (today == null) "The Hijri calendar has no such day." else "Then today is $today.") { it.copy(hijriOffset = days) }
+                changeSettings(if (today == null) "The Hijri calendar has no such day." else "Then today is $today.", quiet = false) { it.copy(hijriOffset = days) }
             }
             UiEvent.TapQuest -> tapQuest()
             UiEvent.TapGold -> tapGold()
             UiEvent.TapSteps -> tapSteps()
             UiEvent.TapTime -> {
                 sfx(Sfx.SELECT)
-                say("To the clock tower! Alarms and timers await.")
+                say("To the clock tower! Alarms and timers await.", quiet = true)
                 send(Effect.OpenClock)
             }
             UiEvent.TapHp -> tapHp()
@@ -454,6 +465,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     _state.value.hud.gold == null -> "Swipe down opens LETTERS once you turn it on: tap LETTERS."
                     else -> "Swipe down now opens LETTERS."
                 },
+                quiet = false,
             ) { it.copy(letters = event.on) }
             is UiEvent.TapLetter -> tapLetter(event.key)
             is UiEvent.HoldLetter -> unfoldLetter(event.key, haptic = true)
@@ -471,7 +483,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is UiEvent.StartReply -> letter(event.key)?.let { l ->
                 sfx(Sfx.SELECT)
                 _state.update { it.copy(letterCursor = l.key, reply = Reply(l.key)) }
-                say("What will you answer?")
+                say("What will you answer?", quiet = true)
             }
             is UiEvent.EditReply -> _state.update { it.copy(reply = it.reply?.copy(draft = event.text)) }
             UiEvent.SendReply -> sendReply()
@@ -507,7 +519,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             UiEvent.OpenPrivacy -> {
                 sfx(Sfx.SELECT)
-                say("The privacy scroll opens in your browser.")
+                say("The privacy scroll opens in your browser.", quiet = true)
                 send(Effect.OpenPrivacy)
             }
             UiEvent.SetUpKeyboard -> setUpKeyboard()
@@ -545,7 +557,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             1 -> " 1 letter awaits."
             else -> " $unread letters await."
         }
-        say("${app.displayName}, LV ${app.level}.$letters Tap again to use. Hold for more.")
+        say("${app.displayName}, LV ${app.level}.$letters Tap again to use. Hold for more.", quiet = true)
     }
 
     private fun tapItem(app: AppEntry) {
@@ -557,7 +569,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         sfx(Sfx.BLIP)
         _state.update { it.copy(itemCursor = app.key) }
         val used = if (app.launches == 1) "Used once." else if (app.launches > 1) "Used ${app.launches} times." else "Never used."
-        say("${app.displayName}, LV ${app.level}. $used Tap again to use.")
+        say("${app.displayName}, LV ${app.level}. $used Tap again to use.", quiet = true)
     }
 
     private fun useTopResult() {
@@ -566,7 +578,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val top = s.filteredApps.firstOrNull()
         if (top == null) {
             sfx(Sfx.CANCEL)
-            say("No item by that name.")
+            say("No item by that name.", quiet = true)
             return
         }
         launch(top)
@@ -587,6 +599,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 Menu.CONFIG -> "Adjust how this world behaves: touch, sound, motion and goals."
                 Menu.LETTERS -> lettersLine()
             },
+            quiet = true,
         )
     }
 
@@ -594,6 +607,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val s = _state.value
         when {
             s.consent != null -> decline()
+            s.choosingCommand -> {
+                sfx(Sfx.CANCEL)
+                _state.update { it.copy(choosingCommand = false) }
+            }
             // PORTAL is outside the 16-bit world: no blips in there.
             s.heldWidget != null -> _state.update { it.copy(heldWidget = null) }
             s.pickingWidget -> _state.update { it.copy(pickingWidget = false) }
@@ -605,18 +622,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             s.actionTarget != null -> {
                 sfx(Sfx.CANCEL)
                 _state.update { it.copy(actionTarget = null) }
-                say(if (s.menu == null) greeting() else "Back to ${s.menu.name}.", greeting = s.menu == null)
+                say(if (s.menu == null) greeting() else "Back to ${s.menu.name}.", greeting = s.menu == null, quiet = true)
             }
             s.reply != null -> {
                 sfx(Sfx.CANCEL)
                 _state.update { it.copy(reply = null) }
-                say("The reply was left unwritten.")
+                say("The reply was left unwritten.", quiet = true)
             }
             s.menu != null -> {
                 sfx(Sfx.CANCEL)
                 _state.update { it.home() }
                 say(greeting(), greeting = true)
             }
+            // The steps of a guide that has popped up stay until they are tapped through, or sent away here.
+            s.guideSpeaks && !s.settings.shows(HomePart.GUIDE) -> say(greeting(), greeting = true)
         }
     }
 
@@ -672,7 +691,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         sfx(Sfx.SELECT)
         val show = !s.showHidden
         _state.update { it.copy(showHidden = show, itemCursor = null) }
-        say(if (show) "Showing $n hidden ${if (n == 1) "item" else "items"}. Pick one and SHOW to bring it back." else "Hidden items tucked away again.")
+        say(if (show) "Showing $n hidden ${if (n == 1) "item" else "items"}. Pick one and SHOW to bring it back." else "Hidden items tucked away again.", quiet = true)
     }
 
     private fun openPouch(id: Int?) {
@@ -688,6 +707,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 n == 0 -> "${pouch.displayName} is empty. Hold an item in the bag, then tap POUCH."
                 else -> "${pouch.displayName} holds $what."
             },
+            quiet = true,
         )
     }
 
@@ -697,7 +717,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         savePouches(_state.value.pouches + pouch)
         if (app == null) {
             _state.update { it.copy(openPouch = pouch.id, editingPouch = true, itemCursor = null) }
-            say("A new pouch! What will you call it?")
+            say("A new pouch! What will you call it?", quiet = true)
         } else {
             say("${app.displayName} went into ${pouch.displayName}, a new pouch. Name it in ITEMS.")
         }
@@ -708,7 +728,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val inside = app.key in pouch.keys
         sfx(if (inside) Sfx.CANCEL else Sfx.SELECT)
         savePouches(_state.value.pouches.map { if (it.id == id) it.copy(keys = if (inside) it.keys - app.key else it.keys + app.key) else it })
-        say(if (inside) "${app.displayName} came out of ${pouch.displayName}." else "${app.displayName} went into ${pouch.displayName}.")
+        say(if (inside) "${app.displayName} came out of ${pouch.displayName}." else "${app.displayName} went into ${pouch.displayName}.", quiet = true)
     }
 
     private fun savePouches(pouches: List<Pouch>) {
@@ -742,19 +762,49 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
+    private var castJob: Job? = null
+    private var casts = 0
+
     private fun cast(spell: Spell) {
-        sfx(Sfx.CAST, haptic = true)
-        if (spell == Spell.LIGHT) {
-            val next = !_state.value.torchOn
-            if (!torch.available || !torch.set(next)) {
-                say("The spell fizzles. This phone has no flashlight to light.")
-                return
-            }
-            say(if (next) "You cast LIGHT! The flashlight flickers on." else "The light fades. Flashlight off.")
+        // One spell at a time; only the light needs no waiting for, as it opens nothing.
+        if (_state.value.casting.let { it != null && it.spell != Spell.LIGHT }) return
+        val on = !_state.value.torchOn
+        if (spell == Spell.LIGHT && (!torch.available || !torch.set(on))) {
+            sfx(Sfx.CANCEL)
+            say("The spell fizzles. This phone has no flashlight to light.")
             return
         }
-        say("You cast ${spell.title}!")
-        send(Effect.CastSpell(spell))
+        val sound = when (spell) {
+            Spell.LIGHT -> if (on) Sfx.LIGHT_ON else Sfx.LIGHT_OFF
+            Spell.ALARM -> Sfx.ALARM
+            Spell.SNAP -> Sfx.SNAP
+            Spell.SCRY -> Sfx.SCRY
+            Spell.SUMMON -> Sfx.SUMMON
+        }
+        sfx(sound, haptic = true)
+        say(
+            when {
+                spell != Spell.LIGHT -> "You cast ${spell.title}!"
+                on -> "You cast LIGHT! The flashlight flickers on."
+                else -> "The light fades. Flashlight off."
+            },
+            quiet = true,
+        )
+        castJob?.cancel()
+        // With less motion there is no effect to wait for.
+        if (_state.value.reduceMotion) {
+            if (spell != Spell.LIGHT) send(Effect.CastSpell(spell))
+            return
+        }
+        val menu = _state.value.menu
+        val casting = Casting(spell, on = spell != Spell.LIGHT || on, number = ++casts)
+        _state.update { it.copy(casting = casting) }
+        castJob = viewModelScope.launch {
+            // Leaving the menu is a change of mind.
+            val left = withTimeoutOrNull(Casting.MILLIS) { state.first { it.menu != menu } } != null
+            _state.update { if (it.casting == casting) it.copy(casting = null) else it }
+            if (!left && spell != Spell.LIGHT) send(Effect.CastSpell(spell))
+        }
     }
 
     // ---- Consent ----------------------------------------------------------------------------
@@ -762,7 +812,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Says what the access is for, and waits for a yes before Android is asked for anything. */
     private fun ask(consent: Consent) {
         sfx(Sfx.SELECT)
-        say("Read this first, hero. The choice is yours.")
+        say("Read this first, hero. The choice is yours.", quiet = true)
         _state.update { it.copy(consent = consent) }
     }
 
@@ -772,7 +822,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         when (consent) {
             Consent.NOTIFICATIONS -> showNotificationGuide()
             Consent.LOCK -> {
-                changeSettings("Double tap the sky to lock the phone.") { it.copy(doubleTapLock = true) }
+                changeSettings("Double tap the sky to lock the phone.", quiet = false) { it.copy(doubleTapLock = true) }
                 sayPages(lockGuidePages(), then = ::openAccessibilitySettings)
             }
             Consent.KEYBOARD -> {
@@ -798,7 +848,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (_state.value.consent == null) return
         sfx(Sfx.CANCEL)
         _state.update { it.copy(consent = null) }
-        say("As you wish. Nothing has changed.")
+        say("As you wish. Nothing has changed.", quiet = true)
     }
 
     private fun tapQuest() {
@@ -872,7 +922,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val letter = letter(key) ?: return
         sfx(Sfx.BLIP, haptic = haptic)
         _state.update { it.copy(letterCursor = key) }
-        say("A letter from ${letterSender(letter)}." + if (letter.canOpen && !_state.value.settings.singleTapLaunch) " Tap again to open it." else "")
+        say("A letter from ${letterSender(letter)}." + if (letter.canOpen && !_state.value.settings.singleTapLaunch) " Tap again to open it." else "", quiet = true)
     }
 
     /** Not a launch: reading a letter earns the app no level. */
@@ -880,7 +930,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         sfx(Sfx.BOOT, haptic = true)
         val sender = letterSender(letter)
         _state.update { it.home() }
-        say("You followed the letter to $sender. Welcome back, hero.")
+        say("You followed the letter to $sender. Welcome back, hero.", quiet = true)
         send(Effect.OpenLetter(letter.key))
     }
 
@@ -1004,6 +1054,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 hp < 20 -> "HP $hp%! Find a charger soon. Opening the battery page."
                 else -> "HP $hp%. Opening the battery page."
             },
+            quiet = true,
         )
         send(Effect.OpenBattery)
     }
@@ -1018,7 +1069,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             ask(Consent.LOCK)
             return
         }
-        changeSettings(if (on) "Double tap the sky to lock the phone." else "Double tap does nothing now.") { it.copy(doubleTapLock = on) }
+        changeSettings(if (on) "Double tap the sky to lock the phone." else "Double tap does nothing now.", quiet = false) { it.copy(doubleTapLock = on) }
     }
 
     private fun doubleTapHome() {
@@ -1030,6 +1081,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
         sfx(Sfx.CANCEL)
         send(Effect.LockScreen)
+    }
+
+    /** The way to the commands while their window is off. */
+    private fun holdSky() {
+        val s = _state.value
+        if (s.settings.shows(HomePart.COMMANDS) || s.menu != null || s.actionTarget != null || s.consent != null || s.portalOpen || s.launching != null) return
+        sfx(Sfx.SELECT, haptic = true)
+        _state.update { it.copy(choosingCommand = true) }
+    }
+
+    private fun showPart(part: HomePart, on: Boolean) {
+        val message = when (part) {
+            HomePart.GUIDE -> if (on) "I'll stay right here, hero." else "I'll be quiet, and pop up when you need me."
+            HomePart.COMMANDS -> if (on) "Your commands are back in their window." else "Hold a finger on the sky to bring up your commands."
+            else -> "${part.label} ${if (on) "is back on" else "is off"} the home screen."
+        }
+        // How to come back is said aloud, also by a guide that is hidden.
+        changeSettings(message, quiet = on || part != HomePart.GUIDE && part != HomePart.COMMANDS) {
+            it.copy(hiddenParts = if (on) it.hiddenParts - part else it.hiddenParts + part)
+        }
     }
 
     /** Kept to about 58 characters a page, like the guide to LETTERS. */
@@ -1061,7 +1132,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         armedSlot = -1
         sfx(Sfx.BOOT, haptic = true)
         _state.update { it.home().copy(launching = app) }
-        say(if (skill == null) "You used ${app.displayName}. Welcome back, hero." else "${app.displayName} used ${skill.label}!")
+        say(if (skill == null) "You used ${app.displayName}. Welcome back, hero." else "${app.displayName} used ${skill.label}!", quiet = true)
         val logText = if (skill == null) "Used ${app.displayName}" else "${app.displayName}: ${skill.label}"
         viewModelScope.launch {
             store.recordLaunch(app.key, LogEntry(timeNow(), app.key, logText))
@@ -1107,7 +1178,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         armedSlot = -1
         sfx(Sfx.WARP, haptic = true)
         _state.update { it.home().copy(portalOpen = true, portalInstant = false) }
-        say("Beyond the portal lies a world of many colors.")
+        say("Beyond the portal lies a world of many colors.", quiet = true)
     }
 
     private fun closePortal() {
@@ -1314,7 +1385,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (!on) {
             weatherJob?.cancel()
             askedForWeather = false
-            changeSettings("The sky is clear again. Nothing goes online.") { it.copy(weather = false) }
+            changeSettings("The sky is clear again. Nothing goes online.", quiet = false) { it.copy(weather = false) }
             _state.update { it.copy(weather = null) }
             return
         }
@@ -1394,21 +1465,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // ---- Helpers --------------------------------------------------------------------------
 
-    private fun changeSettings(message: String, transform: (Settings) -> Settings) {
+    /** Most changes can be seen where they are made, so the guide's word on them is [quiet]. */
+    private fun changeSettings(message: String, quiet: Boolean = true, transform: (Settings) -> Settings) {
         val next = transform(_state.value.settings)
         _state.update { it.copy(settings = next) }
         viewModelScope.launch { store.update(transform) }
         if (next.sound) sfx(Sfx.SELECT, settings = next)
-        say(message)
+        say(message, quiet = quiet)
     }
 
-    private fun say(text: String, greeting: Boolean = false) {
+    /**
+     * The guide speaks. While GUIDE is on WHEN NEEDED it pops up to do so, unless this is [quiet]: a greeting, or
+     * something that can be seen on the screen anyway.
+     */
+    private fun say(text: String, greeting: Boolean = false, quiet: Boolean = greeting) {
         showingGreeting = greeting
         pages = emptyList()
         afterPages = null
         goldGuideShowing = false
         liveGuideShowing = false
         _state.update { it.copy(message = text, dialogueContinues = false) }
+        popUp(if (quiet) 0 else guideMillis(text))
     }
 
     private fun sayPages(list: List<String>, then: (() -> Unit)?) {
@@ -1422,11 +1499,36 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun showPage() {
-        _state.update { it.copy(message = pages[page], dialogueContinues = page < pages.lastIndex || afterPages != null) }
+        val more = page < pages.lastIndex || afterPages != null
+        _state.update { it.copy(message = pages[page], dialogueContinues = more) }
+        popUp(if (more) null else guideMillis(pages[page]))
     }
 
+    /** Shows the guide for so long, or until it is tapped if [millis] is null. */
+    private fun popUp(millis: Long?) {
+        guideJob?.cancel()
+        _state.update { it.copy(guideSpeaks = millis != 0L) }
+        if (millis == null || millis == 0L) return
+        guideJob = viewModelScope.launch {
+            delay(millis)
+            _state.update { it.copy(guideSpeaks = false) }
+        }
+    }
+
+    /** Time to type [text] out and to read it: about 4 seconds for a short line. Longer for who has asked Android for that. */
+    private fun guideMillis(text: String): Long {
+        val millis = 2_500 + 60 * text.length
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return millis.toLong()
+        val wanted = context.getSystemService(AccessibilityManager::class.java)?.getRecommendedTimeoutMillis(millis, AccessibilityManager.FLAG_CONTENT_TEXT)
+        return (wanted ?: millis).toLong()
+    }
+
+    /** The guide's box was tapped: on to the next page, or away with a guide that had popped up. */
     private fun advanceDialogue() {
-        if (pages.isEmpty()) return
+        if (pages.isEmpty()) {
+            popUp(0)
+            return
+        }
         if (page < pages.lastIndex) {
             sfx(Sfx.BLIP)
             page++

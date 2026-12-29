@@ -2,7 +2,7 @@ package com.pocketquest.launcher.audio
 
 import kotlin.math.exp
 
-/** A note: frequency in Hz and length in seconds. */
+/** A note: frequency in Hz and length in seconds. At 0 Hz it is a rest. */
 data class Note(val hz: Double, val seconds: Double)
 
 enum class Sfx(val notes: List<Note>, val volume: Double = ChipTones.VOLUME) {
@@ -15,6 +15,14 @@ enum class Sfx(val notes: List<Note>, val volume: Double = ChipTones.VOLUME) {
     /** Into PORTAL's full color, and back to 16 bits. */
     WARP(listOf(262, 330, 392, 523, 659, 784, 1047, 1319, 1568).map { Note(it.toDouble(), 0.055) } + Note(2093.0, 0.2)),
     UNWARP(listOf(1568, 1319, 1047, 784, 659, 523, 392, 330).map { Note(it.toDouble(), 0.055) } + Note(262.0, 0.16)),
+
+    // One for each spell, about as long as its effect.
+    LIGHT_ON(listOf(Note(784.0, 0.06), Note(1568.0, 0.16))),
+    LIGHT_OFF(listOf(Note(784.0, 0.06), Note(392.0, 0.16))),
+    ALARM(List(4) { listOf(Note(1319.0, 0.045), Note(1047.0, 0.045)) }.flatten()),
+    SNAP(listOf(Note(1976.0, 0.018), Note(0.0, 0.06), Note(988.0, 0.03))),
+    SCRY(listOf(311, 370, 440, 523, 622).map { Note(it.toDouble(), 0.07) } + Note(740.0, 0.16)),
+    SUMMON(List(2) { List(4) { listOf(Note(880.0, 0.02), Note(1109.0, 0.02)) }.flatten() + Note(0.0, 0.07) }.flatten().dropLast(1)),
 
     // The keyboard's: short, and much quieter, as there are many of them.
     KEY(listOf(Note(740.0, 0.025)), KEY_VOLUME),
@@ -36,6 +44,10 @@ object ChipTones {
         var i = 0
         for (note in notes) {
             val n = (note.seconds * sampleRate).toInt()
+            if (note.hz == 0.0) {
+                i += n
+                continue
+            }
             val period = sampleRate / note.hz
             for (s in 0 until n) {
                 val high = (s % period) < period / 2

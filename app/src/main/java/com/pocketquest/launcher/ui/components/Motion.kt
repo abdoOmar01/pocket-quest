@@ -45,6 +45,9 @@ enum class Roll(internal val steps: Int, internal val openMillis: Int, internal 
 
     /** From the top down, like a curtain. */
     CURTAIN(steps = 7, openMillis = 180, closeMillis = 120),
+
+    /** Whole, from below the screen's edge. */
+    RISE(steps = 5, openMillis = 150, closeMillis = 100),
 }
 
 /**
@@ -87,6 +90,10 @@ private fun Modifier.unrolled(roll: Roll, part: () -> Float): Modifier = drawWit
         return@drawWithContent
     }
     if (open <= 0f) return@drawWithContent
+    if (roll == Roll.RISE) {
+        translate(top = (size.height + 48.dp.toPx()) * (1 - open)) { this@drawWithContent.drawContent() }
+        return@drawWithContent
+    }
     val from = if (roll == Roll.CURTAIN) 0f else size.height / 2 * (1 - open)
     val to = if (roll == Roll.CURTAIN) size.height * open else size.height - from
     // Room for the window's own shadow beside it.

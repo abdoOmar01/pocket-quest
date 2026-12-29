@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -111,6 +112,7 @@ class ScreensTest {
     private fun show(state: UiState, hour: Int = 23, minute: Int = 0, moon: Double = 300.0) {
         rule.setContent {
             CompositionLocalProvider(
+                LocalWindowInfo provides InFront,
                 LocalIconLoader provides FakeIcons(),
                 LocalStillFrame provides true,
                 LocalSkyMinute provides hour * 60 + minute,
@@ -1455,7 +1457,7 @@ class ScreensTest {
     @Test fun arabicSearch() {
         show(arabic.copy(menu = Menu.ITEMS, query = "القر"))
         rule.onNodeWithContentDescription("Find item").performTextInput("آ")
-        assertEquals(listOf<UiEvent>(UiEvent.Query("آالقر")), events.filterIsInstance<UiEvent.Query>())
+        assertEquals(listOf<UiEvent>(UiEvent.Query("القرآ")), events.filterIsInstance<UiEvent.Query>())
         snap("144-arabic-search")
     }
 

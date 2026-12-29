@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -40,11 +42,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
@@ -54,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.Bard
 import com.pocketquest.launcher.model.Hijri
+import com.pocketquest.launcher.model.HomePart
 import com.pocketquest.launcher.model.Menu
 import com.pocketquest.launcher.model.QuestState
 import com.pocketquest.launcher.model.Settings
@@ -69,6 +75,7 @@ import com.pocketquest.launcher.ui.components.BardRow
 import com.pocketquest.launcher.ui.components.ConsentWindow
 import com.pocketquest.launcher.ui.components.CrtOverlay
 import com.pocketquest.launcher.ui.components.LaunchOverlay
+import com.pocketquest.launcher.ui.components.LocalPixelEmoji
 import com.pocketquest.launcher.ui.components.LocalReduceMotion
 import com.pocketquest.launcher.ui.components.LocalStillFrame
 import com.pocketquest.launcher.ui.components.PixelBar
@@ -115,7 +122,7 @@ const val MAX_FONT_SCALE = 1.3f
 fun HomeScreen(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier = Modifier, away: Boolean = false) {
     val density = LocalDensity.current
     val capped = remember(density) { Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE)) }
-    CompositionLocalProvider(LocalDensity provides capped, LocalReduceMotion provides (state.reduceMotion || away)) {
+    CompositionLocalProvider(LocalDensity provides capped, LocalReduceMotion provides (state.reduceMotion || away), LocalPixelEmoji provides state.settings.pixelIcons) {
         HomeContent(state, onEvent, if (away) modifier.clearAndSetSemantics { } else modifier)
     }
 }
@@ -131,19 +138,27 @@ private fun HomeContent(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
         val menuOpen = state.menu != null
         // In portrait a menu is drawn over the home screen, which TalkBack must then skip.
         // In landscape it takes the place of the right-hand columns, so nothing is covered.
-        val covered = !landscape && (menuOpen || state.actionTarget != null)
+        val covered = !landscape && (menuOpen || state.actionTarget != null) || state.choosingCommand
         // The question comes before everything else, for TalkBack too.
         val asking = state.consent != null
+        val commands = state.settings.shows(HomePart.COMMANDS)
+        val guide = state.settings.shows(HomePart.GUIDE)
         val topHeight = (maxHeight * 0.44f).coerceIn(if (m.compact) 356.dp else 384.dp, 420.dp)
+            // On a short screen the windows would leave no sky to hold a finger on.
+            .minus(if (m.compact && !commands && !state.settings.shows(HomePart.LETTERS)) 56.dp else 0.dp)
 
         SkyBackground(state.settings.sky == Sky.NIGHT, state.weather, moving = !calm(), land = state.settings.land)
         Column(
             Modifier
                 .fillMaxSize()
                 // Before the swipe detector, so a swipe's drag never counts as a tap.
-                .pointerInput(menuOpen, state.settings.doubleTapLock) {
-                    if (menuOpen || !state.settings.doubleTapLock) return@pointerInput
-                    detectTapGestures(onDoubleTap = { onEvent(UiEvent.DoubleTapHome) })
+                .pointerInput(menuOpen, state.settings.doubleTapLock, commands) {
+                    if (menuOpen || !state.settings.doubleTapLock && commands) return@pointerInput
+                    detectTapGestures(
+                        onDoubleTap = if (state.settings.doubleTapLock) ({ onEvent(UiEvent.DoubleTapHome) }) else null,
+                        // The way to the commands while they have no window.
+                        onLongPress = if (commands) null else ({ onEvent(UiEvent.HoldSky) }),
+                    )
                 }
                 .pointerInput(menuOpen) {
                     if (menuOpen) return@pointerInput
@@ -195,8 +210,15 @@ private fun HomeContent(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
                 StepWindow(state.takeIf { it.actionTarget != null }, { Roll.MIDDLE }, Modifier.fillMaxWidth()) { held ->
                     held.actionTarget?.let { ActionWindow(it, held, onEvent, Modifier.padding(top = 8.dp).fillMaxWidth()) }
                 }
-                Spacer(Modifier.height(m.dialogue + 12.dp))
+                // Without a guide below them, menus reach all the way down.
+                if (guide) Spacer(Modifier.height(m.dialogue + 12.dp))
             }
+        }
+
+        CommandList(state, onEvent)
+        if (!guide) {
+            // On its side the popup is as wide as the party, so that it leaves menus free.
+            GuidePopup(state, textSize = if (landscape) 20 else if (m.compact) 21 else 24, onEvent, Modifier.fillMaxWidth(if (landscape) 0.425f else 1f).height(if (landscape) 100.dp else m.dialogue))
         }
 
         state.consent?.let { ConsentWindow(it, state.settings.palette, onEvent) }
@@ -212,23 +234,35 @@ private fun rollOf(state: UiState) = if (state.menu == Menu.LETTERS) Roll.CURTAI
 @Composable
 private fun ColumnScope.PortraitHome(state: UiState, onEvent: (UiEvent) -> Unit, m: Metrics, topHeight: Dp) {
     val palette = state.settings.palette
+    val s = state.settings
+    val commands = s.shows(HomePart.COMMANDS)
+    val letters = s.shows(HomePart.LETTERS)
     Row(Modifier.fillMaxWidth().height(topHeight), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PartyWindow(state, onEvent, Modifier.weight(1f).fillMaxHeight())
-        Column(Modifier.width(128.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CommandWindow(state.menu, palette, m.commandRow, onEvent)
-            LettersWindow(state.hud.gold, palette) { onEvent(UiEvent.TapGold) }
-            TimeWindow(state.settings, Modifier.weight(1f)) { onEvent(UiEvent.TapTime) }
+        if (commands || letters) {
+            Column(Modifier.width(128.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Alone, it is as tall as the party beside it. TIME would only be empty, so it leaves its room to the scene.
+                if (commands) CommandWindow(state.menu, palette, m.commandRow.takeIf { letters }, onEvent, if (letters) Modifier else Modifier.weight(1f))
+                if (letters) {
+                    LettersWindow(state.hud.gold, palette) { onEvent(UiEvent.TapGold) }
+                    TimeWindow(s, if (commands) Modifier.weight(1f) else Modifier) { onEvent(UiEvent.TapTime) }
+                }
+            }
         }
     }
-    Spacer(Modifier.height(10.dp))
-    HudWindow(state, onEvent)
-    Spacer(Modifier.height(10.dp))
-    QuestWindow(state.hud.quest, palette) { onEvent(UiEvent.TapQuest) }
+    if (s.shows(HomePart.HUD)) {
+        Spacer(Modifier.height(10.dp))
+        HudWindow(state, onEvent)
+    }
+    if (s.shows(HomePart.QUEST)) {
+        Spacer(Modifier.height(10.dp))
+        QuestWindow(state.hud.quest, palette) { onEvent(UiEvent.TapQuest) }
+    }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         val song = state.hud.bard
         val room = maxHeight
         // An open menu may leave a strip of it showing, cut through the middle of its text.
-        val hint = state.menu == null
+        val hint = state.menu == null && s.shows(HomePart.SWIPE_HINT)
         if (song != null && room >= BardSmall) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 BardWindow(song, palette, small = room < BardFull, onEvent)
@@ -238,14 +272,17 @@ private fun ColumnScope.PortraitHome(state: UiState, onEvent: (UiEvent) -> Unit,
             SwipeHint { onEvent(UiEvent.OpenMenu(Menu.ITEMS)) }
         }
     }
-    DialogueBox(
-        message = state.message,
-        continues = state.dialogueContinues,
-        palette = palette,
-        textSize = if (m.compact) 21 else 24,
-        onContinue = { onEvent(UiEvent.AdvanceDialogue) },
-        modifier = Modifier.height(m.dialogue),
-    )
+    if (s.shows(HomePart.GUIDE)) {
+        DialogueBox(
+            message = state.message,
+            continues = state.dialogueContinues,
+            palette = palette,
+            textSize = if (m.compact) 21 else 24,
+            onContinue = { onEvent(UiEvent.AdvanceDialogue) },
+            modifier = Modifier.height(m.dialogue),
+            onHold = holdForCommands(state, onEvent),
+        )
+    }
 }
 
 /**
@@ -256,17 +293,25 @@ private fun ColumnScope.PortraitHome(state: UiState, onEvent: (UiEvent) -> Unit,
 @Composable
 private fun LandscapeHome(state: UiState, onEvent: (UiEvent) -> Unit) {
     val palette = state.settings.palette
+    val s = state.settings
+    val commands = s.shows(HomePart.COMMANDS)
+    val letters = s.shows(HomePart.LETTERS)
+    val middle = commands || letters
+    val last = letters || s.shows(HomePart.HUD) || s.shows(HomePart.QUEST) || state.hud.bard != null
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1.2f).fillMaxHeight()) {
             PartyWindow(state, onEvent, Modifier.weight(1f).fillMaxWidth(), compact = true)
-            DialogueBox(
-                message = state.message,
-                continues = state.dialogueContinues,
-                palette = palette,
-                textSize = 20,
-                onContinue = { onEvent(UiEvent.AdvanceDialogue) },
-                modifier = Modifier.height(100.dp),
-            )
+            if (s.shows(HomePart.GUIDE)) {
+                DialogueBox(
+                    message = state.message,
+                    continues = state.dialogueContinues,
+                    palette = palette,
+                    textSize = 20,
+                    onContinue = { onEvent(UiEvent.AdvanceDialogue) },
+                    modifier = Modifier.height(100.dp),
+                    onHold = holdForCommands(state, onEvent),
+                )
+            }
         }
         val right = Modifier.weight(1.6f).fillMaxHeight()
         val target = state.actionTarget
@@ -282,15 +327,18 @@ private fun LandscapeHome(state: UiState, onEvent: (UiEvent) -> Unit) {
                 Spacer(Modifier.weight(1f))
                 ActionWindow(target, state, onEvent, Modifier.fillMaxWidth().opening(Roll.MIDDLE))
             }
-            else -> Row(right, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(0.5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CommandWindow(state.menu, palette, rowHeight = null, onEvent = onEvent, modifier = Modifier.weight(1f))
-                    LettersWindow(state.hud.gold, palette) { onEvent(UiEvent.TapGold) }
+            // With nothing beside it, the party still leaves a strip of the scene, to hold a finger on.
+            !middle && !last -> Spacer(Modifier.weight(0.4f))
+            // A column that is gone leaves its width to the others.
+            else -> Row(Modifier.weight((if (middle) 0.5f else 0f) + (if (last) 1.1f else 0f)).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (middle) Column(Modifier.weight(0.5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (commands) CommandWindow(state.menu, palette, rowHeight = null, onEvent = onEvent, modifier = Modifier.weight(1f))
+                    if (letters) LettersWindow(state.hud.gold, palette) { onEvent(UiEvent.TapGold) }
                 }
-                Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TimeWindow(state.settings, Modifier) { onEvent(UiEvent.TapTime) }
-                    HudWindow(state, onEvent)
-                    QuestWindow(state.hud.quest, palette) { onEvent(UiEvent.TapQuest) }
+                if (last) Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (letters) TimeWindow(state.settings, Modifier) { onEvent(UiEvent.TapTime) }
+                    if (s.shows(HomePart.HUD)) HudWindow(state, onEvent)
+                    if (s.shows(HomePart.QUEST)) QuestWindow(state.hud.quest, palette) { onEvent(UiEvent.TapQuest) }
                     state.hud.bard?.let { song ->
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                             // Phones too short for it still have the song in STATUS.
@@ -309,6 +357,12 @@ private fun PartyWindow(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
     // Four members get full rows. Six fit as short rows standing up; on its side, and with
     // eight, the party becomes two columns of small tiles.
     val tiles = size == 8 || (size == 6 && compact)
+    // Holding the sky is nothing TalkBack can do, so there the party has it as an action.
+    val toCommands = if (state.settings.shows(HomePart.COMMANDS)) {
+        Modifier
+    } else {
+        Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Open commands") { onEvent(UiEvent.HoldSky); true }) }
+    }
     val slots = (0 until size).map { slot ->
         val app = state.party.getOrNull(slot)
         PartySlot(
@@ -322,7 +376,8 @@ private fun PartyWindow(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
         modifier
             .retroWindow(state.settings.palette)
             .padding(horizontal = 2.dp, vertical = 4.dp)
-            .semantics { contentDescription = "Party" },
+            .semantics { contentDescription = "Party" }
+            .then(toCommands),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (tiles) {
@@ -330,7 +385,7 @@ private fun PartyWindow(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     pair.forEach { p ->
                         PartyTile(
-                            p, state.settings.pixelIcons, Modifier.weight(1f).fillMaxHeight(),
+                            p, state.settings.pixelIcons, Modifier.weight(1f).fillMaxHeight().then(toCommands),
                             onTap = { onEvent(UiEvent.TapParty(p.slot)) },
                             onHold = p.app?.let { { onEvent(UiEvent.LongPress(it)) } },
                         )
@@ -345,7 +400,7 @@ private fun PartyWindow(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
                     pixelIcons = state.settings.pixelIcons,
                     unread = p.unread,
                     compact = compact || size > 4,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.weight(1f).fillMaxWidth().then(toCommands),
                     onTap = { onEvent(UiEvent.TapParty(p.slot)) },
                     onHold = p.app?.let { { onEvent(UiEvent.LongPress(it)) } },
                 )
@@ -717,6 +772,43 @@ private fun SwipeHint(onTap: () -> Unit) {
     }
 }
 
+/** The guide's box takes a held finger as the sky does: with a song playing there may be little sky left. */
+private fun holdForCommands(state: UiState, onEvent: (UiEvent) -> Unit): (() -> Unit)? =
+    if (state.settings.shows(HomePart.COMMANDS)) null else ({ onEvent(UiEvent.HoldSky) })
+
+/** The commands in a window of their own, which holding the sky opens while they have none on the home screen. */
+@Composable
+private fun CommandList(state: UiState, onEvent: (UiEvent) -> Unit) {
+    if (state.choosingCommand) {
+        Box(Modifier.fillMaxSize().background(Retro.Ink.copy(alpha = 0.5f)).pointerInput(Unit) { detectTapGestures { onEvent(UiEvent.Back) } })
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        StepWindow(state.takeIf { it.choosingCommand }, { Roll.MIDDLE }) {
+            CommandWindow(null, it.settings.palette, rowHeight = 46.dp, onEvent, Modifier.width(200.dp).semantics { paneTitle = "Commands" })
+        }
+    }
+}
+
+/** The guide while GUIDE is on WHEN NEEDED: comes up over everything, says it, and goes. A tap sends it away. */
+@Composable
+private fun BoxScope.GuidePopup(state: UiState, textSize: Int, onEvent: (UiEvent) -> Unit, modifier: Modifier) {
+    StepWindow(
+        state.takeIf { it.guideSpeaks && it.consent == null && it.launching == null },
+        { Roll.RISE },
+        Modifier.align(Alignment.BottomStart).navigationBarsPadding().imePadding().padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        DialogueBox(
+            message = it.message,
+            continues = it.dialogueContinues,
+            palette = it.settings.palette,
+            textSize = textSize,
+            onContinue = { onEvent(UiEvent.AdvanceDialogue) },
+            modifier = modifier.semantics { paneTitle = "Guide: ${it.message}" },
+            popup = true,
+        )
+    }
+}
+
 @Composable
 private fun DialogueBox(
     message: String,
@@ -725,6 +817,8 @@ private fun DialogueBox(
     textSize: Int,
     onContinue: () -> Unit,
     modifier: Modifier,
+    popup: Boolean = false,
+    onHold: (() -> Unit)? = null,
 ) {
     var done by remember { mutableStateOf(false) }
     val blink = blinkPhase()
@@ -733,9 +827,16 @@ private fun DialogueBox(
             Modifier
                 .fillMaxSize()
                 .retroWindow(palette)
-                .then(if (continues) Modifier.retroClick("Continue", onClick = onContinue) else Modifier)
+                .then(
+                    when {
+                        continues || popup -> Modifier.retroClick(if (continues) "Continue" else "Close", onLongClick = onHold, onClick = onContinue)
+                        onHold != null -> Modifier.pointerInput(onHold) { detectTapGestures(onLongPress = { onHold() }) }
+                        else -> Modifier
+                    },
+                )
                 .padding(horizontal = 10.dp, vertical = 8.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
+                // One that pops up is announced as a pane instead.
+                .then(if (popup) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }),
         ) {
             TypewriterText(message, Retro.body(textSize.sp), Modifier.padding(top = 6.dp)) { done = it }
             // The blinking arrow means "tap to continue", as in the games.

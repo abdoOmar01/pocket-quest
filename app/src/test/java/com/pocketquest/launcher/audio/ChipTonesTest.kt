@@ -18,6 +18,19 @@ class ChipTonesTest {
         }
     }
 
+    @Test fun `a rest is silent, and as long as it says`() {
+        val pcm = ChipTones.render(listOf(Note(440.0, 0.01), Note(0.0, 0.02), Note(440.0, 0.01)), sampleRate = 10_000)
+        assertEquals(400, pcm.size)
+        assertTrue(pcm.slice(100 until 300).all { it == 0.toShort() })
+        assertTrue(pcm[300] != 0.toShort())
+    }
+
+    @Test fun `every spell has a sound of its own, over soon`() {
+        val spells = listOf(Sfx.LIGHT_ON, Sfx.LIGHT_OFF, Sfx.ALARM, Sfx.SNAP, Sfx.SCRY, Sfx.SUMMON)
+        assertEquals(spells.size, spells.map { it.notes }.toSet().size)
+        spells.forEach { sfx -> assertTrue("$sfx", sfx.notes.sumOf { it.seconds } <= 0.55) }
+    }
+
     @Test fun `notes fade out so they do not click`() {
         val pcm = ChipTones.render(listOf(Note(440.0, 0.2)))
         val head = pcm.take(200).maxOf { abs(it.toInt()) }

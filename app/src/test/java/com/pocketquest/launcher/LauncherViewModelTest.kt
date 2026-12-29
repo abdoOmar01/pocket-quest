@@ -27,6 +27,8 @@ import com.pocketquest.launcher.hud.WeatherSource
 import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.AppShortcut
 import com.pocketquest.launcher.model.Bard
+import com.pocketquest.launcher.model.Casting
+import com.pocketquest.launcher.model.HomePart
 import com.pocketquest.launcher.model.Consent
 import com.pocketquest.launcher.model.Effect
 import com.pocketquest.launcher.model.Hijri
@@ -129,6 +131,8 @@ class LauncherViewModelTest {
         throw AssertionError("Timed out waiting for $what; state was ${state.value}")
     }
 
+    private fun idleFor(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(millis))
+
     /**
      * Lets every save land before the test ends. DataStore runs a save's edit on the caller's
      * thread (the main thread here), and Robolectric drops whatever is still queued on the main
@@ -226,9 +230,18 @@ class LauncherViewModelTest {
     @Test fun `other spells and permission taps become Activity effects`() {
         val vm = newVm()
         vm.waitFor("loading") { !it.loading }
+        vm.onEvent(UiEvent.SetMotion(Motion.FULL)) // Robolectric's phone has its animations off
+        vm.waitFor("motion") { !it.reduceMotion }
         val effects = mutableListOf<Effect>()
         scope.launch { vm.effects.collect { effects += it } }
         vm.onEvent(UiEvent.Cast(Spell.SNAP))
+        assertEquals("the effect plays first", Casting(Spell.SNAP, on = true, number = 1), vm.state.value.casting)
+        vm.onEvent(UiEvent.Cast(Spell.SNAP)) // tapped again meanwhile
+        vm.onEvent(UiEvent.Cast(Spell.ALARM))
+        idleFor(Casting.MILLIS - 50)
+        assertEquals(emptyList<Effect>(), effects)
+        idleFor(100)
+        vm.waitFor("the spell") { effects.size == 1 && it.casting == null }
         vm.onEvent(UiEvent.TapQuest)
         vm.onEvent(UiEvent.Agree)
         vm.onEvent(UiEvent.TapGold)
@@ -242,6 +255,105 @@ class LauncherViewModelTest {
         assertEquals(Effect.OpenNotificationAccess, effects[2])
         assertEquals(Effect.OpenHomeSettings, effects[3])
         assertEquals(Effect.OpenPrivacy, effects[4])
+    }
+
+    @Test fun `leaving the menu takes a spell back`() {
+        val vm = newVm()
+        vm.waitFor("loading") { !it.loading }
+        vm.onEvent(UiEvent.SetMotion(Motion.FULL)) // Robolectric's phone has its animations off
+        vm.waitFor("motion") { !it.reduceMotion }
+        val effects = mutableListOf<Effect>()
+        scope.launch { vm.effects.collect { effects += it } }
+        vm.onEvent(UiEvent.OpenMenu(Menu.MAGIC))
+        vm.onEvent(UiEvent.Cast(Spell.SUMMON))
+        idleFor(100)
+        vm.onEvent(UiEvent.Back)
+        vm.waitFor("the end of the spell") { it.casting == null }
+        idleFor(1_000)
+        assertEquals(emptyList<Effect>(), effects)
+    }
+
+    @Test fun `with less motion a spell opens its app at once`() {
+        val vm = newVm()
+        vm.waitFor("loading") { !it.loading }
+        vm.onEvent(UiEvent.SetMotion(Motion.LESS))
+        vm.waitFor("less motion") { it.reduceMotion }
+        val effects = mutableListOf<Effect>()
+        scope.launch { vm.effects.collect { effects += it } }
+        vm.onEvent(UiEvent.Cast(Spell.SCRY))
+        assertNull(vm.state.value.casting)
+        vm.waitFor("the spell") { effects == listOf(Effect.CastSpell(Spell.SCRY)) }
+    }
+
+    // ---- The home screen's windows ----
+
+    /** Every window shows, whatever the tests before this one have saved. */
+    private fun fullVm() = newVm().also { vm ->
+        vm.waitFor("loading") { !it.loading }
+        HomePart.entries.forEach { vm.onEvent(UiEvent.ShowPart(it, true)) }
+    }
+
+    private fun quietVm() = fullVm().also { vm ->
+        vm.onEvent(UiEvent.ShowPart(HomePart.GUIDE, false))
+        assertTrue("says so itself", vm.state.value.guideSpeaks)
+        vm.onEvent(UiEvent.AdvanceDialogue)
+        assertFalse("a tap sends it away", vm.state.value.guideSpeaks)
+    }
+
+    @Test fun `hidden windows are still hidden after a restart`() {
+        val vm = quietVm()
+        vm.onEvent(UiEvent.ShowPart(HomePart.QUEST, false))
+        vm.onEvent(UiEvent.ShowPart(HomePart.HUD, false))
+        vm.onEvent(UiEvent.ShowPart(HomePart.HUD, true))
+        finishSaves()
+        val again = newVm()
+        again.waitFor("settings") { it.settings.hiddenParts == setOf(HomePart.GUIDE, HomePart.QUEST) }
+    }
+
+    @Test fun `a hidden guide keeps quiet about what can be seen, and speaks about the rest`() {
+        val vm = quietVm()
+        for (seen in listOf(UiEvent.OpenMenu(Menu.EQUIP), UiEvent.SetCrt(false), UiEvent.ShowPart(HomePart.QUEST, false), UiEvent.OpenMenu(Menu.MAGIC), UiEvent.Back)) {
+            vm.onEvent(seen)
+            assertFalse("$seen: ${vm.state.value.message}", vm.state.value.guideSpeaks)
+        }
+        for (news in listOf(UiEvent.Cast(Spell.LIGHT), UiEvent.ShowPart(HomePart.COMMANDS, false), UiEvent.SetSingleTap(true))) {
+            vm.onEvent(news)
+            assertTrue("$news: ${vm.state.value.message}", vm.state.value.guideSpeaks)
+        }
+        vm.onNothingToHandle()
+        assertTrue(vm.state.value.guideSpeaks)
+        idleFor(3_000)
+        assertTrue("time to read it", vm.state.value.guideSpeaks)
+        idleFor(6_000)
+        assertFalse("and it goes by itself", vm.state.value.guideSpeaks)
+    }
+
+    @Test fun `steps wait for a tap, and Back sends them away`() {
+        val vm = quietVm()
+        vm.onEvent(UiEvent.SetUpKeyboard)
+        assertFalse("the question has a window of its own", vm.state.value.guideSpeaks)
+        vm.onEvent(UiEvent.Agree)
+        idleFor(60_000)
+        assertTrue(vm.state.value.guideSpeaks && vm.state.value.dialogueContinues)
+        vm.onEvent(UiEvent.AdvanceDialogue)
+        assertTrue(vm.state.value.guideSpeaks)
+        vm.onEvent(UiEvent.Back)
+        assertFalse(vm.state.value.guideSpeaks)
+        assertFalse(vm.state.value.dialogueContinues)
+    }
+
+    @Test fun `holding the sky brings up the commands only while they have no window`() {
+        val vm = fullVm()
+        vm.onEvent(UiEvent.HoldSky)
+        assertFalse(vm.state.value.choosingCommand)
+        vm.onEvent(UiEvent.ShowPart(HomePart.COMMANDS, false))
+        vm.onEvent(UiEvent.HoldSky)
+        assertTrue(vm.state.value.choosingCommand)
+        vm.onEvent(UiEvent.Back)
+        assertFalse(vm.state.value.choosingCommand)
+        vm.onEvent(UiEvent.HoldSky)
+        vm.onEvent(UiEvent.OpenMenu(Menu.EQUIP))
+        assertEquals(Menu.EQUIP to false, vm.state.value.menu to vm.state.value.choosingCommand)
     }
 
     // ---- Consent ----
