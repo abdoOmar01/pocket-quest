@@ -12,15 +12,17 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +56,8 @@ import com.pocketquest.launcher.model.UiState
 import com.pocketquest.launcher.model.WidgetGrid
 import com.pocketquest.launcher.ui.components.RetroButton
 import com.pocketquest.launcher.ui.components.blockTouches
+import com.pocketquest.launcher.ui.components.clearOfEdges
+import com.pocketquest.launcher.ui.components.screenEdges
 
 private val CellHeight = 84.dp
 private val Gap = WidgetGrid.GAP.dp
@@ -76,17 +80,22 @@ fun PortalScreen(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier 
             .pointerInput(covered) {
                 if (covered) return@pointerInput
                 var total = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { total = 0f },
-                    onDragEnd = { if (total > swipe) send(UiEvent.ClosePortal) },
-                ) { _, dx -> total += dx }
+                var done = false
+                // As on the 16-bit side, a swipe counts as soon as it is long enough, and only once.
+                detectHorizontalDragGestures(onDragStart = { total = 0f; done = false }) { _, dx ->
+                    total += dx
+                    if (done || total <= swipe) return@detectHorizontalDragGestures
+                    done = true
+                    send(UiEvent.ClosePortal)
+                }
             },
     ) {
         Column(
             Modifier
                 .fillMaxSize()
                 .then(if (covered) Modifier.clearAndSetSemantics { } else Modifier)
-                .statusBarsPadding()
+                // The widgets scroll under the bar below.
+                .windowInsetsPadding(screenEdges().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
                 .padding(horizontal = 16.dp),
         ) {
             Row(
@@ -208,7 +217,7 @@ private fun HoldSheet(widget: PlacedWidget, all: List<PlacedWidget>, onEvent: (U
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { send(UiEvent.Back) } }, contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier
-                .navigationBarsPadding()
+                .clearOfEdges()
                 .padding(12.dp)
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()

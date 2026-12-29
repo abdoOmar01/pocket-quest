@@ -198,6 +198,15 @@ class PortalTest {
         assertEquals(listOf<UiEvent>(UiEvent.ClosePortal), events)
     }
 
+    @Test fun theSwipeCountsOnceItIsLongEnoughWhateverComesAfter() {
+        show(base)
+        rule.onRoot().performTouchInput { down(percentOffset(0.2f, 0.2f)) }
+        rule.onRoot().performTouchInput { repeat(4) { moveBy(percentOffset(0.1f, 0f)) } }
+        assertEquals("before the finger lifts", listOf<UiEvent>(UiEvent.ClosePortal), events)
+        rule.onRoot().performTouchInput { repeat(3) { moveBy(percentOffset(0.1f, 0f)) }; up() }
+        assertEquals("and only once", listOf<UiEvent>(UiEvent.ClosePortal), events)
+    }
+
     private fun ComponentActivity.findText(text: String): View? {
         fun find(v: View): View? {
             if (v is TextView && v.text.toString() == text) return v

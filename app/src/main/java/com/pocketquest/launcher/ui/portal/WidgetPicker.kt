@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +41,7 @@ import com.pocketquest.launcher.model.UiEvent
 import com.pocketquest.launcher.model.UiState
 import com.pocketquest.launcher.model.WidgetChoice
 import com.pocketquest.launcher.ui.components.blockTouches
+import com.pocketquest.launcher.ui.components.screenEdges
 
 /** Every widget on offer, grouped by app. Tapping an app shows its widgets; tapping one adds it. */
 @Composable
@@ -47,7 +50,7 @@ fun WidgetPicker(state: UiState, onEvent: (UiEvent) -> Unit) {
     val choices = state.widgetChoices
     val apps = remember(choices) { choices.orEmpty().groupBy { it.appLabel }.toList() }
     var open by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().blockTouches().background(colors.surface).statusBarsPadding().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().blockTouches().background(colors.surface).windowInsetsPadding(screenEdges().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             ModernText("Add widget", colors.text, Modifier.weight(1f).semantics { heading() }, size = 24.sp, weight = FontWeight.Medium)
             ModernButton("Cancel", colors) { onEvent(UiEvent.Back) }
