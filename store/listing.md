@@ -36,6 +36,7 @@ A HOME SCREEN THAT WORKS
 A KEYBOARD TOO
 • 16-bit keys for every app, in English and Arabic
 • Your scene behind the keys, and quiet blips as you type
+• Over 300 emoji, drawn in pixels on the keys, and a PASTE key
 • Optional, and it never stores or sends what you type
 
 YOUR LOOK

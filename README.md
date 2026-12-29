@@ -54,9 +54,10 @@ The moon in the sky has the shape of the real one that night:
 
 <img src="docs/screenshots/76-moon-phases.png" alt="The moon from new to full and back, in pixels">
 
-Its keyboard types English and Arabic in every app, over your scene:
+Its keyboard types English, Arabic and emoji in every app, over your scene:
 
 <img src="docs/screenshots/200-keys-english.png" width="49%" alt="The keyboard's English letters over the mountains at night"> <img src="docs/screenshots/202-keys-arabic.png" width="49%" alt="The keyboard's Arabic letters over the desert at noon">
+<img src="docs/screenshots/224-keys-emoji.png" width="49%" alt="Emoji in pixels on the keys, with tabs for the groups and a PASTE key">
 
 It works on its side too:
 
@@ -72,7 +73,8 @@ It works on its side too:
 - **Notifications in 16-bit style**: swipe down to read, answer and dismiss them as letters.
 - **Music controls**: a bard shows the song that is playing.
 - **Pouches**: folders for your apps.
-- **A 16-bit keyboard for every app**, if you want it: English and Arabic, quiet blips, and your scene behind the keys.
+- **A 16-bit keyboard for every app**, if you want it: English and Arabic, emoji in pixels, a PASTE key, quiet blips, and
+  your scene behind the keys.
 - **Fast app search**: swipe up and type; initials work too ("gm" finds Google Maps).
 - **Your colors**: six window colors, an optional CRT filter, and pixel or original icons.
 - **Five scenes**: peaks, sea, desert, forest and town, behind your windows and, if you like, on your lock screen.
@@ -132,7 +134,10 @@ It works on its side too:
 - **KEYBOARD** (CONFIG, off until you set it up): 16-bit keys for every app. The globe switches between English and
   Arabic; hold it for Android's list of keyboards. Tap shift for one capital, twice for caps lock. Hold a key for its
   digit, accents or other forms, and the Arabic full stop for harakat. Two quick spaces make a full stop. Enter says what
-  the field does with it, such as SEND or FIND, and fields for numbers get a number pad. **KEY SOUND** and **KEY BUZZ** have
+  the field does with it, such as SEND or FIND, and fields for numbers get a number pad. The smiley opens
+  over 300 emoji in seven groups; hold a hand for a skin color, and the arrows turn the pages. They are your phone's own emoji, drawn in pixels unless
+  EQUIP > ICON STYLE is ORIGINAL. **PASTE** shows above the keys while something is copied (beside them on a phone on its side,
+  where there is room), and the app you type in pastes it. **KEY SOUND** and **KEY BUZZ** have
   their own switches, and EQUIP > BACKDROP puts your scene or your window color behind the keys.
 - **Gestures**: swipe up for ITEMS, swipe left for PORTAL, swipe down for LETTERS (or, while LETTERS is off, Android's notification shade), and (when turned on)
   double tap the sky to lock the phone. Tap TIME for the clock app, HP for the battery page.
@@ -230,7 +235,7 @@ and to show them: what they say is read only while that window is open, kept in
 memory until it closes, and never stored. A reply goes to the app that sent the notification,
 which delivers it. The keyboard hands what you type to the app you type in; it stores none of it and
 sends none of it anywhere. To delete a character, and to know when a capital or a full stop is due, it looks at the
-text beside the cursor. BARD uses the same access to show the title and artist of the song that is
+text beside the cursor. PASTE asks the app to paste; the keyboard doesn't read what you copied. BARD uses the same access to show the title and artist of the song that is
 playing, which are not stored. Widgets belong to their own apps, and those may go online. The
 calendar is read only for the next
 event's title and time.
@@ -270,7 +275,7 @@ event's title and time.
   block instead of being pixelated itself.
 - On short screens with large text BARD only shows in STATUS.
 - The keyboard has been tested only on the JVM so far, not on a phone. It suggests and corrects no words, and has no
-  emoji, voice or swipe typing; hold the globe key for another keyboard. Its scene stands still.
+  voice or swipe typing; hold the globe key for another keyboard. Its scene stands still.
 - After a restart Android uses its own keyboard until the phone is unlocked for the first time.
 
 ## Build it yourself

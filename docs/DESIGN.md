@@ -175,6 +175,12 @@ gold then. Keys that type nothing are a shade lighter in a slate frame; Enter is
   the deepest (19 rows) fit. The small sign in the corner of a key is its digit, which holding types.
 - **Pages**: QWERTY in 10 columns, Arabic in 11 (لا has a key, ؤ أ إ آ ئ are behind و ا ي), two of symbols, and pads for numbers, phone
   numbers and dates. The keys are in the same places on a phone set to Arabic. Brackets type what they look like in Arabic text.
+- **Emoji** (`Emoji.kt`, `pixel/EmojiArt.kt`): sheets of 8 by 3, 13 in all, in seven groups. Only emoji of Unicode 10, which Android 8.0
+  has. The keys show the phone's own, put through the same pixels and palette as app icons, in whole screen pixels; what is nearly
+  black gets a light outline. The tabs of the groups are in the strip, the open one in gold. On its side there are only the arrows.
+  There is no row of recent ones, because the keyboard would have to keep what is typed.
+- **PASTE** is 64dp wide at the right of the strip, or beside the first row on its side. The strip's keys end 6dp above the rows, for
+  fingers that land high on the first one.
 - **Touch** (`BoardTouch.kt`): the board is one surface without gaps. A key types when the finger lifts, or at once when the next
   finger lands. A finger that slips slides over to the next letter; sliding off another key takes it back. Holding opens the choices
   after 350 ms, the first one above the finger, the rest towards the middle of the board, in two rows from seven on. Delete repeats 20
