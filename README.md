@@ -12,7 +12,7 @@
 
 An Android home-screen launcher that turns your phone into a 16-bit RPG pause menu.
 Your favorite apps are your **party**, the app drawer is your **ITEMS** bag, quick actions
-are **MAGIC**, and battery, steps and notifications show up as **HP**, **XP** and **GOLD**.
+are **MAGIC**, and battery, steps and notifications show up as **HP**, **XP** and **LETTERS**.
 
 **[Download the latest APK](https://github.com/abdoOmar01/pocket-quest/releases/latest)** · [How to install](#install)
 
@@ -114,7 +114,7 @@ It works on its side too:
   picture of it there, as the sky looks now; tap it again for a new one. **LIVE** opens Android's preview of a live
   wallpaper that follows your scene, the time of day and the weather. Once it has been on screen, the line under
   WALLPAPER says how it went, such as why it stands still.
-- **STATUS**: HP, XP, GOLD and an adventure log of the last apps you opened.
+- **STATUS**: HP, XP, LETTERS and an adventure log of the last apps you opened.
 - **CONFIG** is how it behaves: one or two taps to open, what a swipe down opens, double tap to
   lock, how ITEMS opens, sound, haptics, motion, turn with the phone, step goal, home app and version.
 - **HIJRI DATE** (EQUIP, off at first): today in Android's Umm al-Qura calendar, in the TIME window. **HIJRI DAY**
@@ -123,8 +123,8 @@ It works on its side too:
   them by app; Android asks once whether Pocket Quest may show them. Hold a widget to resize,
   move, set up or remove it. Swipe right, 16-BIT, Back or Home returns.
 - **BARD**: the song that is playing, with previous, play and next; tap it to open the player.
-  It uses the same access as GOLD. Shown on the home screen where there is room, and in STATUS.
-- **LETTERS**: your notifications, once GOLD is on. Swipe down on the home screen or tap GOLD. Tap
+  It uses the same access as LETTERS. Shown on the home screen where there is room, and in STATUS.
+- **LETTERS**: your notifications. Tap the LETTERS box to turn it on; after that, tapping it or swiping down on the home screen opens them. Tap
   a letter to unfold it, tap again to open it; hold unfolds it too. Unfolded, it has OPEN, REPLY
   (for messages), the notification's own buttons and DISMISS; swiping it sideways also dismisses
   it, once the slot behind it turns gold. Swipe up on the title to close. Ongoing ones (navigation, downloads) are listed last. **ANDROID** opens the phone's own
@@ -134,14 +134,14 @@ It works on its side too:
   digit, accents or other forms, and the Arabic full stop for harakat. Two quick spaces make a full stop. Enter says what
   the field does with it, such as SEND or FIND, and fields for numbers get a number pad. **KEY SOUND** and **KEY BUZZ** have
   their own switches, and EQUIP > BACKDROP puts your scene or your window color behind the keys.
-- **Gestures**: swipe up for ITEMS, swipe left for PORTAL, swipe down for LETTERS (or, while GOLD is off, Android's notification shade), and (when turned on)
+- **Gestures**: swipe up for ITEMS, swipe left for PORTAL, swipe down for LETTERS (or, while LETTERS is off, Android's notification shade), and (when turned on)
   double tap the sky to lock the phone. Tap TIME for the clock app, HP for the battery page.
 - **Less motion**: CONFIG > MOTION > LESS (or Android's "Remove animations", which AUTO follows)
   shows text at once and stops the blinking, bobbing, twinkling, the moving scenery, the launch
   wipe and PORTAL's pixels.
 - **Landscape**: on its side the home screen becomes three columns (party and dialogue, commands,
   HUD); menus open beside the party. Turning CONFIG > ROTATE off keeps it upright.
-- **HUD**: HP = battery, XP = steps today (toward CONFIG's step goal), GOLD = unread
+- **HUD**: HP = battery, XP = steps today (toward CONFIG's step goal), LETTERS = unread
   notifications, NEXT QUEST = your next calendar event. Each one is off until you tap it and allow access; the launcher works
   without any of them.
 - **Sound**: square-wave chiptune blips generated in code (no audio files).
@@ -164,15 +164,15 @@ To go back to your old launcher, pick it again under Android Settings > Apps > D
 Home app.
 
 <details>
-<summary><b>Turning on GOLD (notification access)</b></summary>
+<summary><b>Turning on LETTERS (notification access)</b></summary>
 
-Tap the GOLD box. A window says what the access is for; tap **AGREE** to go on. The GUIDE box then explains
+Tap the LETTERS box. A window says what the access is for; tap **AGREE** to go on. The GUIDE box then explains
 the steps, and its last tap opens Pocket Quest's own notification-access page.
 
 On Android 13 and later the switch there may be greyed out, because Android locks
 notification access for apps installed from a file. To unlock it: Settings > Apps >
 Pocket Quest (App info) > three-dot menu (top right) > **Allow restricted settings**, then
-tap GOLD again. That menu item only appears after you have tried the switch once.
+tap LETTERS again. That menu item only appears after you have tried the switch once.
 
 </details>
 
@@ -183,7 +183,7 @@ Turn on CONFIG > DOUBLE TAP LOCK. Android only lets a launcher lock the screen t
 accessibility service, so a window explains that first, and after **AGREE** the GUIDE walks you to Settings > Accessibility, where you
 switch on **Pocket Quest double tap to lock** (often under Downloaded or Installed apps). The
 service receives no events and cannot read the screen; it only locks the phone (Android 9+).
-On Android 13 and later the switch may be greyed out for the same reason as GOLD's: use
+On Android 13 and later the switch may be greyed out for the same reason as LETTERS': use
 **Allow restricted settings** in Pocket Quest's App info first.
 
 </details>
@@ -224,9 +224,9 @@ last report (the weather and the times of sunrise and sunset), so the weather go
 place while the phone's location is off. Turning WEATHER off deletes both. If you take the location
 permission away, nothing is asked. Android's own backup, if you use it, includes the launcher's settings and these.
 
-Nothing else leaves the phone. GOLD uses notification access
-to count unread notifications (in total, and per app for the badges on party members).
-LETTERS uses it to show them: what they say is read only while that window is open, kept in
+Nothing else leaves the phone. LETTERS uses notification access
+to count unread notifications (in total, and per app for the badges on party members)
+and to show them: what they say is read only while that window is open, kept in
 memory until it closes, and never stored. A reply goes to the app that sent the notification,
 which delivers it. The keyboard hands what you type to the app you type in; it stores none of it and
 sends none of it anywhere. To delete a character, and to know when a capital or a full stop is due, it looks at the
@@ -303,7 +303,7 @@ app/src/main/java/com/pocketquest/launcher/
   LauncherViewModel.kt     all launcher behavior: taps, menus, party, messages, HUD
   model/                   UI state, events, leveling, the sun and moon, the Hijri date
   data/                    installed apps (LauncherApps), saved settings (DataStore)
-  hud/                     battery, steps, GOLD notification counter, LETTERS, BARD, calendar, flashlight, weather
+  hud/                     battery, steps, LETTERS and its count, BARD, calendar, flashlight, weather
   widgets/                 hosts other apps' widgets for PORTAL
   wallpaper/               the scenery on the lock screen, live or as a picture
   pixel/                   icon pixelation, PORTAL's mosaic frames, hand-drawn sprites, icon cache

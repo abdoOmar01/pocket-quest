@@ -12,6 +12,8 @@ often, so compare each answer with the page linked beside it before you send it.
 - **The privacy policy must be online.** In this repository: Settings > Pages > Source > **GitHub Actions**, then run
   the **Website** workflow from the Actions tab (it also runs when `site/` changes on `main`). Check that
   <https://abdoomar01.github.io/pocket-quest/privacy.html> opens.
+  The address has the repository's name in it. Renaming the repository breaks the link in every version already released, as
+  happened to 0.11.0 and before; `PRIVACY_POLICY` in `MainActivity.kt` then has to change too.
 - **Developer account.** Google asks for a one-time fee and proof of who you are, and shows a developer name and email
   address on the store page. Consider an address made for this.
 - **Testers.** A personal account made after 13 November 2023 must run a closed test with at least 12 testers, opted in for 14
@@ -27,7 +29,7 @@ offers a tool to send it encrypted). Then the APK from GitHub and the app from P
 either can update the other. If Google makes a new key, people who installed from GitHub have to uninstall first, and lose their
 party and levels. This can't be changed later without trouble, so do it before the first upload.
 
-Upload `pocket-quest-v0.11.0.aab` from the GitHub release. Not the APK.
+Upload `pocket-quest-v0.11.1.aab` from the GitHub release. Not the APK.
 
 ## 3. Store listing
 
@@ -104,7 +106,7 @@ safety table. If a reviewer asks:
 
 I found no form of its own for this when these answers were written. If a reviewer or the Console asks:
 
-> The launcher shows the number of unread notifications (GOLD), lists them so that the user can read, answer and dismiss them
+> The launcher shows the number of unread notifications, lists them so that the user can read, answer and dismiss them
 > from the home screen (LETTERS), and shows the song that is playing (BARD). A window in the app explains this and
 > the user has to tap AGREE before Android's settings open. What notifications say is held in memory only while
 > LETTERS is open. It is never stored and never leaves the phone.

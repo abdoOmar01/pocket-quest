@@ -85,7 +85,7 @@ change is an old-style debug build, signed with a different key, so:
 
 1. Install the release APK. It is a separate app; your party and levels start fresh.
 2. Pick it as the home app (Settings > Apps > Default apps > Home app).
-3. Turn GOLD on again: notification access is granted per app, and on Android 13+ the
+3. Turn LETTERS on again: notification access is granted per app, and on Android 13+ the
    "Allow restricted settings" step applies again to a file-installed app.
 4. Uninstall the old build.
 
