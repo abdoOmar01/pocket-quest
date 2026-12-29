@@ -26,8 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -46,16 +44,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +67,7 @@ import com.pocketquest.launcher.pixel.Sprites
 import com.pocketquest.launcher.ui.components.AppIcon
 import com.pocketquest.launcher.ui.components.BardRow
 import com.pocketquest.launcher.ui.components.PixelBar
+import com.pocketquest.launcher.ui.components.PixelField
 import com.pocketquest.launcher.ui.components.RetroButton
 import com.pocketquest.launcher.ui.components.ScrollArrows
 import com.pocketquest.launcher.ui.components.SpriteImage
@@ -80,7 +75,6 @@ import com.pocketquest.launcher.ui.components.Txt
 import com.pocketquest.launcher.ui.components.calm
 import com.pocketquest.launcher.ui.components.inset
 import com.pocketquest.launcher.ui.components.retroClick
-import com.pocketquest.launcher.ui.theme.Arabic
 import com.pocketquest.launcher.ui.theme.Retro
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -380,9 +374,6 @@ private fun LetterActions(letter: Letter, onEvent: (UiEvent) -> Unit, onDismiss:
 /** The answer on top, where the keyboard can't cover it, and the letter it answers below. */
 @Composable
 private fun ColumnScope.ReplyEditor(reply: Reply, letter: Letter, state: UiState, onEvent: (UiEvent) -> Unit) {
-    val field = remember { FocusRequester() }
-    LaunchedEffect(reply.key) { field.requestFocus() }
-    // Kept here as well: a keyboard that corrects words needs each change back at once.
     var draft by remember(reply.key) { mutableStateOf(reply.draft) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
@@ -394,20 +385,18 @@ private fun ColumnScope.ReplyEditor(reply: Reply, letter: Letter, state: UiState
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (draft.isEmpty()) Txt("write a reply", Retro.body(22.sp, Retro.Slate), Modifier.padding(start = 6.dp))
-            BasicTextField(
-                value = draft,
-                onValueChange = {
+            PixelField(
+                value = reply.draft,
+                onChange = {
                     draft = it
                     onEvent(UiEvent.EditReply(it))
                 },
+                hint = "write a reply",
+                description = "Reply",
+                options = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                onEnter = { onEvent(UiEvent.SendReply) },
+                focusOn = reply.key,
                 maxLines = 3,
-                textStyle = Retro.body(22.sp),
-                visualTransformation = Arabic.whileTyping,
-                cursorBrush = SolidColor(Retro.Gold),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onEvent(UiEvent.SendReply) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(field).semantics { contentDescription = "Reply" },
             )
         }
         RetroButton("SEND", filled = true, enabled = draft.isNotBlank(), size = 9.sp) { onEvent(UiEvent.SendReply) }

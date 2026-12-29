@@ -69,6 +69,7 @@ import com.pocketquest.launcher.ui.components.BardRow
 import com.pocketquest.launcher.ui.components.ConsentWindow
 import com.pocketquest.launcher.ui.components.CrtOverlay
 import com.pocketquest.launcher.ui.components.LaunchOverlay
+import com.pocketquest.launcher.ui.components.LocalPixelEmoji
 import com.pocketquest.launcher.ui.components.LocalReduceMotion
 import com.pocketquest.launcher.ui.components.LocalStillFrame
 import com.pocketquest.launcher.ui.components.PixelBar
@@ -115,7 +116,7 @@ const val MAX_FONT_SCALE = 1.3f
 fun HomeScreen(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier = Modifier, away: Boolean = false) {
     val density = LocalDensity.current
     val capped = remember(density) { Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE)) }
-    CompositionLocalProvider(LocalDensity provides capped, LocalReduceMotion provides (state.reduceMotion || away)) {
+    CompositionLocalProvider(LocalDensity provides capped, LocalReduceMotion provides (state.reduceMotion || away), LocalPixelEmoji provides state.settings.pixelIcons) {
         HomeContent(state, onEvent, if (away) modifier.clearAndSetSemantics { } else modifier)
     }
 }

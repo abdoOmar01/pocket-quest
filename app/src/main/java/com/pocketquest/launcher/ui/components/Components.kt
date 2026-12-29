@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +62,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.AppShortcut
 import com.pocketquest.launcher.model.Bard
+import com.pocketquest.launcher.model.EmojiFinder
 import com.pocketquest.launcher.model.UiEvent
 import com.pocketquest.launcher.model.WindowPalette
 import com.pocketquest.launcher.pixel.Sprite
@@ -162,7 +166,7 @@ fun Modifier.retroClick(
 
 /**
  * Text with an ellipsis when it runs out of room; [shrinkToFit] scales it down (to 60%) first.
- * Arabic in it is drawn with our own pixel font.
+ * Arabic in it is drawn with our own pixel font, and emoji as pixel pictures.
  */
 @Composable
 fun Txt(
@@ -175,11 +179,16 @@ fun Txt(
     /** While [text] is still being typed out, all of it: this decides which side it starts on. */
     whole: String = text,
 ) {
-    val shown = remember(text, style.fontFamily) { Arabic.inPixels(text, style) }
+    val emoji = pixelEmoji(text)
+    val shown = remember(text, style.fontFamily, emoji) {
+        Arabic.inPixels(text, style).let { if (emoji.isEmpty) it else AnnotatedString(text, it.spanStyles + emoji.spans(text)) }
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val fitted = if (Arabic.isIn(whole)) Arabic.fit(style, whole, oneLine = maxLines == 1) else style
     BasicText(
         text = shown,
-        modifier = modifier,
+        modifier = if (emoji.isEmpty) modifier else modifier.drawBehind { layout?.let { with(emoji) { draw(it) } } },
+        onTextLayout = if (emoji.isEmpty) null else { it -> layout = it },
         style = if (align != null) fitted.copy(textAlign = align) else fitted,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
@@ -395,7 +404,7 @@ fun TypewriterText(text: String, style: TextStyle, modifier: Modifier = Modifier
     Box(modifier) {
         // Lay out the full text invisibly first so lines don't jump as letters appear.
         Txt(text, style, Modifier.alpha(0f))
-        Txt(text.take(shown), style, Modifier.matchParentSize(), whole = text)
+        Txt(EmojiFinder.cut(text, shown), style, Modifier.matchParentSize(), whole = text)
     }
 }
 

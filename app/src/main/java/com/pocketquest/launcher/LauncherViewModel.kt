@@ -34,6 +34,7 @@ import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.AppShortcut
 import com.pocketquest.launcher.model.Consent
 import com.pocketquest.launcher.model.Effect
+import com.pocketquest.launcher.model.EmojiFinder
 import com.pocketquest.launcher.model.Hijri
 import com.pocketquest.launcher.model.Hud
 import com.pocketquest.launcher.model.ItemAction
@@ -342,7 +343,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             is UiEvent.RenamePouch -> savePouches(
                 _state.value.pouches.map { p ->
-                    if (p.id == event.id) p.copy(name = event.name.replace('\n', ' ').take(Pouch.MAX_NAME)) else p
+                    if (p.id == event.id) p.copy(name = EmojiFinder.cut(event.name.replace('\n', ' '), Pouch.MAX_NAME)) else p
                 },
             )
             is UiEvent.DeletePouch -> {

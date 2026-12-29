@@ -29,8 +29,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,14 +45,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -99,6 +94,7 @@ import com.pocketquest.launcher.ui.components.AppIcon
 import com.pocketquest.launcher.ui.components.BardRow
 import com.pocketquest.launcher.ui.components.LandPreview
 import com.pocketquest.launcher.ui.components.PixelBar
+import com.pocketquest.launcher.ui.components.PixelField
 import com.pocketquest.launcher.ui.components.PixelHand
 import com.pocketquest.launcher.ui.components.PixelPress
 import com.pocketquest.launcher.ui.components.PixelSwitch
@@ -158,11 +154,7 @@ fun MenuWindow(state: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier, w
 
 @Composable
 private fun ColumnScope.ItemsMenu(state: UiState, onEvent: (UiEvent) -> Unit, pouches: Boolean) {
-    val search = remember { FocusRequester() }
     val focus = LocalFocusManager.current
-    if (state.settings.searchKeyboard) {
-        LaunchedEffect(Unit) { search.requestFocus() }
-    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Txt("FIND ITEM", Retro.label(9.sp, Retro.Mist))
         Box(
@@ -174,21 +166,18 @@ private fun ColumnScope.ItemsMenu(state: UiState, onEvent: (UiEvent) -> Unit, po
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (state.query.isEmpty()) Txt("type a name", Retro.body(22.sp, Retro.Slate), Modifier.padding(start = 6.dp))
-            BasicTextField(
+            PixelField(
                 value = state.query,
-                onValueChange = { onEvent(UiEvent.Query(it)) },
-                singleLine = true,
-                textStyle = Retro.body(22.sp),
-                visualTransformation = Arabic.whileTyping,
-                cursorBrush = SolidColor(Retro.Gold),
-                keyboardOptions = KeyboardOptions(
+                onChange = { onEvent(UiEvent.Query(it)) },
+                hint = "type a name",
+                description = "Find item",
+                options = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,
                     imeAction = ImeAction.Go,
                 ),
-                keyboardActions = KeyboardActions(onGo = { onEvent(UiEvent.UseTopResult) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(search).semantics { contentDescription = "Find item" },
+                onEnter = { onEvent(UiEvent.UseTopResult) },
+                focusOn = Unit.takeIf { state.settings.searchKeyboard },
             )
         }
         val hiddenCount = state.hiddenCount
@@ -301,8 +290,6 @@ private fun PouchRow(state: UiState, open: Pouch?, onEvent: (UiEvent) -> Unit) {
 /** The open pouch's name, ready to type, with DONE and DELETE. */
 @Composable
 private fun PouchEditor(pouch: Pouch, onEvent: (UiEvent) -> Unit) {
-    val name = remember { FocusRequester() }
-    LaunchedEffect(pouch.id) { name.requestFocus() }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
             Modifier
@@ -313,17 +300,15 @@ private fun PouchEditor(pouch: Pouch, onEvent: (UiEvent) -> Unit) {
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (pouch.name.isEmpty()) Txt("name it", Retro.body(22.sp, Retro.Slate), Modifier.padding(start = 6.dp))
-            BasicTextField(
+            PixelField(
                 value = pouch.name,
-                onValueChange = { onEvent(UiEvent.RenamePouch(pouch.id, it)) },
-                singleLine = true,
-                textStyle = Retro.body(22.sp),
-                visualTransformation = Arabic.whileTyping,
-                cursorBrush = SolidColor(Retro.Gold),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onEvent(UiEvent.ToggleEditPouch) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(name).semantics { contentDescription = "Pouch name" },
+                onChange = { onEvent(UiEvent.RenamePouch(pouch.id, it)) },
+                hint = "name it",
+                description = "Pouch name",
+                options = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                onEnter = { onEvent(UiEvent.ToggleEditPouch) },
+                focusOn = pouch.id,
+                maxLength = Pouch.MAX_NAME,
             )
         }
         RetroButton("DONE", size = 8.sp) { onEvent(UiEvent.ToggleEditPouch) }

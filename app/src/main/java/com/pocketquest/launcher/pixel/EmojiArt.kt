@@ -31,6 +31,9 @@ object EmojiArt {
         picture.asImageBitmap().also { memory.put(keyOf(text, pixel), it) }
     }
 
+    /** Whether the phone has a picture for all of [text]. Newer emoji are missing on older phones. */
+    fun has(text: String): Boolean = Paint().hasGlyph(text)
+
     private fun draw(emoji: String): Bitmap {
         // Some, like the football, are also in fonts for text. U+FE0F asks for the picture; a skin color does so by itself.
         val text = if (emoji.codePointCount(0, emoji.length) == 1) "$emoji\uFE0F" else emoji
