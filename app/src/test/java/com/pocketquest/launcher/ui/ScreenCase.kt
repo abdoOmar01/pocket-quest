@@ -39,14 +39,19 @@ abstract class ScreenCase {
     /** Without scanlines, to look at single colors. */
     protected val noCrt = base.settings.copy(crt = false)
 
+    /** Sends an event as if the screen had. */
+    protected var send: (UiEvent) -> Unit = {}
+        private set
+
     protected fun show(state: UiState) { typing(state) { s, _ -> s } }
 
     /** The screen with a state that changes as the view model would. */
     protected fun typing(first: UiState, change: (UiState, UiEvent) -> UiState): () -> UiState {
         var state by mutableStateOf(first)
+        send = { events += it; state = change(state, it) }
         rule.setContent {
             CompositionLocalProvider(LocalWindowInfo provides InFront, LocalIconLoader provides FakeIcons(), LocalStillFrame provides true, LocalSkyMinute provides 23 * 60, LocalMoon provides MoonPhase(300.0)) {
-                HomeScreen(state, { events += it; state = change(state, it) })
+                HomeScreen(state, send)
             }
         }
         rule.waitForIdle()

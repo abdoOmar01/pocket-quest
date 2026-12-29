@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import com.pocketquest.launcher.model.Alphabet
 import com.pocketquest.launcher.model.AppEntry
 import com.pocketquest.launcher.model.AppShortcut
+import com.pocketquest.launcher.model.HomePart
 import com.pocketquest.launcher.model.ItemAction
 import com.pocketquest.launcher.model.KeyboardStatus
 import com.pocketquest.launcher.model.Land
@@ -575,6 +576,13 @@ private fun ColumnScope.EquipMenu(state: UiState, onEvent: (UiEvent) -> Unit) {
         SectionTitle("HOME SCREEN")
         ChoiceRow("PARTY SIZE", "On the home screen", Settings.PARTY_SIZES.map { "$it" to (s.partySize == it) }) {
             onEvent(UiEvent.SetPartySize(Settings.PARTY_SIZES[it]))
+        }
+        HomePart.entries.forEach { part ->
+            if (part == HomePart.GUIDE) {
+                ChoiceRow(part.label, part.hint, listOf("ALWAYS" to s.shows(part), "WHEN NEEDED" to !s.shows(part))) { onEvent(UiEvent.ShowPart(part, it == 0)) }
+            } else {
+                SwitchRow(part.label, part.hint, s.shows(part)) { onEvent(UiEvent.ShowPart(part, it)) }
+            }
         }
         SwitchRow("BARD", "The song that is playing", s.bard) { onEvent(UiEvent.SetBard(it)) }
         SwitchRow("HIJRI DATE", "Under the date in TIME", s.hijri) { onEvent(UiEvent.SetHijri(it)) }
