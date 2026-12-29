@@ -8,6 +8,7 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -54,6 +55,7 @@ import com.pocketquest.launcher.model.WidgetChoice
 import com.pocketquest.launcher.model.WindowPalette
 import com.pocketquest.launcher.wallpaper.LivePlace
 import java.time.LocalDate
+import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -1241,5 +1243,88 @@ class LauncherViewModelTest {
         assertEquals(setOf(maps.key), pouch.keys)
         assertEquals("MAPS went into POUCH 1, a new pouch. Name it in ITEMS.", vm.state.value.message)
         vm.onEvent(UiEvent.DeletePouch(pouch.id)) // the saved settings are shared by all tests
+    }
+
+    // ---- The tap before the one that launches ----
+
+    /** Robolectric's phone gets apps with these names. */
+    private fun install(vararg names: String) {
+        val launcherApps = Shadow.extract<ShadowLauncherApps>(app.getSystemService(LauncherApps::class.java))
+        val me = android.os.Process.myUserHandle()
+        for (name in names) {
+            val activity = ActivityInfo().apply {
+                packageName = "com.example.${name.lowercase()}"
+                this.name = "$packageName.Main"
+                nonLocalizedLabel = name
+                applicationInfo = ApplicationInfo().also { it.packageName = packageName }
+            }
+            launcherApps.addActivity(me, launcherActivity(activity, me))
+        }
+    }
+
+    /** Android has no public way to make one. */
+    private fun launcherActivity(activity: ActivityInfo, user: UserHandle): LauncherActivityInfo {
+        val state = Class.forName("android.content.pm.IncrementalStatesInfo").getConstructor(Boolean::class.java, Float::class.java, Long::class.java).newInstance(false, 1f, 0L)
+        val inner = Class.forName("android.content.pm.LauncherActivityInfoInternal")
+            .getConstructor(ActivityInfo::class.java, state.javaClass, UserHandle::class.java).newInstance(activity, state, user)
+        return LauncherActivityInfo::class.java.getDeclaredConstructor(android.content.Context::class.java, inner.javaClass)
+            .apply { isAccessible = true }.newInstance(app, inner)
+    }
+
+    private fun partyOfThree(): LauncherViewModel {
+        install("Ale", "Bow", "Cap")
+        val vm = newVm()
+        vm.waitFor("apps") { !it.loading && it.apps.size == 3 }
+        for (a in vm.state.value.apps) if (vm.state.value.party.none { it.key == a.key }) vm.onEvent(UiEvent.Act(ItemAction.EQUIP, a))
+        vm.waitFor("party") { it.party.size == 3 }
+        vm.onEvent(UiEvent.Back)
+        return vm
+    }
+
+    @Test fun `holding another app in between makes the next tap a first tap`() {
+        val vm = partyOfThree()
+        vm.onEvent(UiEvent.TapParty(1))
+        vm.onEvent(UiEvent.LongPress(vm.state.value.party[0]))
+        vm.onEvent(UiEvent.Back)
+        vm.onEvent(UiEvent.TapParty(1))
+        assertNull(vm.state.value.launching)
+        assertEquals(1, vm.state.value.partyCursor)
+        val app = vm.state.value.party[1]
+        vm.onEvent(UiEvent.TapParty(1))
+        assertEquals("the second tap in a row launches", app, vm.state.value.launching)
+    }
+
+    @Test fun `an app that moves up into a tapped slot needs two taps of its own`() {
+        val vm = partyOfThree()
+        val (first, second) = vm.state.value.party
+        vm.onEvent(UiEvent.TapParty(0))
+        vm.onEvent(UiEvent.LongPress(first))
+        vm.onEvent(UiEvent.Act(ItemAction.REMOVE, first))
+        vm.waitFor("the party to close up") { it.party.firstOrNull() == second }
+        vm.onEvent(UiEvent.TapParty(0))
+        assertNull(vm.state.value.launching)
+    }
+
+    @Test fun `the greeting keeps up with the day`() {
+        val zone = TimeZone.getDefault()
+        try {
+            // The same moment in two places half a day apart.
+            TimeZone.setDefault(TimeZone.getTimeZone("GMT-06:00"))
+            val vm = newVm()
+            val before = vm.waitFor("loading") { !it.loading }.message
+            assertTrue(before, before.contains("hero"))
+            TimeZone.setDefault(TimeZone.getTimeZone("GMT+06:00"))
+            vm.onResume()
+            val after = vm.state.value.message
+            assertTrue(after, after.contains("hero"))
+            assertTrue("$before, then $after", before != after)
+
+            vm.onEvent(UiEvent.SetStepGoal(9_000))
+            val said = vm.state.value.message
+            vm.onResume()
+            assertEquals("only a greeting is said again", said, vm.state.value.message)
+        } finally {
+            TimeZone.setDefault(zone)
+        }
     }
 }

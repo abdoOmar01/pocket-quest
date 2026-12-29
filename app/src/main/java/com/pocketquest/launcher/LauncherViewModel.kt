@@ -194,7 +194,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 }
                 refreshBard()
                 if (showingGreeting) say(greeting(), greeting = true)
-                if (_state.value.menu == Menu.MAGIC && _state.value.party.map { it.key } != partyBefore) refreshSkills()
+                if (_state.value.party.map { it.key } != partyBefore) {
+                    // Another app may be in the slot that was tapped.
+                    armedSlot = -1
+                    if (_state.value.menu == Menu.MAGIC) refreshSkills()
+                }
             }
         }
         viewModelScope.launch {
@@ -251,6 +255,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             GoldCounter.count.value = null
             GoldCounter.byApp.value = emptyMap()
         }
+        // An evening's greeting may still be there in the morning.
+        if (showingGreeting) say(greeting(), greeting = true)
     }
 
     /** The launcher is in front again, also after one of Android's small windows. */
@@ -329,6 +335,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is UiEvent.TapItem -> tapItem(event.app)
             is UiEvent.LongPress -> {
                 sfx(Sfx.SELECT, haptic = true)
+                // The cursor moves, and the party may change: a tap after this is a first tap again.
+                armedSlot = -1
                 val slot = _state.value.party.indexOfFirst { it.key == event.app.key }
                 _state.update { it.copy(actionTarget = event.app, choosingPouch = false, partyCursor = if (slot >= 0) slot else it.partyCursor) }
                 say("What will you do with ${event.app.displayName}?", quiet = true)
