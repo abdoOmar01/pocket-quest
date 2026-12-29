@@ -27,6 +27,7 @@ class TypistTest {
         private val content = SpannableStringBuilder(start).also { Selection.setSelection(it, it.length) }
         val keys = mutableListOf<Int>()
         val actions = mutableListOf<Int>()
+        val menu = mutableListOf<Int>()
         val text get() = content.toString()
         override fun getEditable(): Editable = content
         override fun getTextBeforeCursor(length: Int, flags: Int): CharSequence? = if (mute) null else super.getTextBeforeCursor(length, flags)
@@ -35,6 +36,7 @@ class TypistTest {
             return true
         }
         override fun performEditorAction(actionCode: Int): Boolean = actions.add(actionCode)
+        override fun performContextMenuAction(id: Int): Boolean = menu.add(id)
         fun select(from: Int, to: Int) = Selection.setSelection(content, from, to)
     }
 
@@ -134,6 +136,13 @@ class TypistTest {
         assertTrue(typist(Box("Hi. ")).wantsCapital(prose))
         assertFalse(typist(Box("Hi ")).wantsCapital(prose))
         assertFalse(typist(Box("")).wantsCapital(Field.of(InputType.TYPE_CLASS_TEXT, 0)))
+    }
+
+    @Test fun `paste is left to the app`() {
+        val box = Box("a")
+        typist(box).paste()
+        assertEquals(listOf(android.R.id.paste), box.menu)
+        assertEquals("a", box.text)
     }
 
     @Test fun `without a field nothing happens`() = typist(null).run {

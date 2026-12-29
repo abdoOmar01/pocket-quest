@@ -29,7 +29,7 @@ offers a tool to send it encrypted). Then the APK from GitHub and the app from P
 either can update the other. If Google makes a new key, people who installed from GitHub have to uninstall first, and lose their
 party and levels. This can't be changed later without trouble, so do it before the first upload.
 
-Upload `pocket-quest-v0.11.1.aab` from the GitHub release. Not the APK.
+Upload `pocket-quest-v0.12.0.aab` from the GitHub release. Not the APK.
 
 ## 3. Store listing
 
@@ -100,7 +100,8 @@ safety table. If a reviewer asks:
 
 > The optional keyboard passes what the user types to the app they type in. It stores and logs none of it, keeps no word list and
 > sends none of it anywhere. The app's only network request is for the weather. A window in the app explains this and the
-> user has to tap AGREE before Android's keyboard settings open.
+> user has to tap AGREE before Android's keyboard settings open. Its PASTE key asks the app with the text field to paste; the
+> keyboard checks whether the clipboard holds something and never reads what.
 
 ### Notification access
 

@@ -64,6 +64,11 @@ object Sprites {
         "...ggggg", ".gg.g.g.gg", ".g..g.g..g", "g..g...g..g", "ggggggggggg", "g..g...g..g", "ggggggggggg", "g..g...g..g", ".g..g.g..g",
         ".gg.g.g.gg", "...ggggg",
     )
+    val smiley = sign(
+        11, 0xFFF8F8F8,
+        "...ggggg", ".gg.....gg", ".g.......g", "g..g...g..g", "g..g...g..g", "g.........g", "g.g.....g.g", "g..ggggg..g", ".g..ggg..g",
+        ".gg.....gg", "...ggggg",
+    )
     val space = sign(14, 0xFFD0D8F0, "g............g", "g............g", "gggggggggggggg")
 
     /** The potion of the app's logo (ic_launcher_foreground.xml), smaller. */

@@ -24,7 +24,7 @@ class KeyLayoutsTest {
     @Test fun `every page can delete, go on and get back to letters`() = all { page, language, rows ->
         val presses = rows.flatten().map { it.press }
         assertTrue("$page $language", Press.Delete in presses && Press.Enter in presses)
-        if (page == Page.SYMBOLS || page == Page.MORE) assertTrue(Press.Turn(Page.LETTERS) in presses)
+        if (page == Page.SYMBOLS || page == Page.MORE || page == Page.EMOJI) assertTrue(Press.Turn(Page.LETTERS) in presses)
         if (page.ordinal <= Page.MORE.ordinal) assertTrue(Press.Language in presses && Press.Space in presses)
     }
 
@@ -60,7 +60,7 @@ class KeyLayoutsTest {
     @Test fun `the pixel fonts can draw every key`() {
         val pixel = "àáâäãåāæçèéêëēìíîïīñòóôöõøōœßùúûüūýÿ€£¥¢•√π÷×§°©®™±≠≈…¡¿–—“”‘’«»" + (' '..'~').joinToString("")
         all { page, language, rows ->
-            rows.flatten().flatMap { key -> listOf(key.label) + key.holds.map { it.label } }.forEach { label ->
+            rows.flatten().filter { !it.emoji }.flatMap { key -> listOf(key.label) + key.holds.map { it.label } }.forEach { label ->
                 assertTrue("$page $language $label", label.all { it in pixel || it in Arabic.DRAWN })
             }
         }

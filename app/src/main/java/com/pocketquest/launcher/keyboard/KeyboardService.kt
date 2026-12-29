@@ -1,5 +1,6 @@
 package com.pocketquest.launcher.keyboard
 
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.inputmethodservice.InputMethodService
@@ -63,6 +64,10 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
     private var weather by mutableStateOf<Weather?>(null)
     private var minute by mutableIntStateOf(minuteNow())
 
+    /** Android tells only whether something was copied; what it is stays unread. */
+    private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
+    private val copying = ClipboardManager.OnPrimaryClipChangedListener { lookForCopied() }
+
     /** A field is open. A finger still down when it closes types nothing into the next one. */
     private var open = false
 
@@ -100,7 +105,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
                 val view = settings.let { s ->
                     remember(s.keyScene, s.land, s.sky, s.weather, weather, minute) { if (s.keyScene) viewNow(s, weather) else null }
                 }
-                KeyboardBoard(state, settings.palette, view, this@KeyboardService)
+                KeyboardBoard(state, settings.palette, view, this@KeyboardService, pixelEmoji = settings.pixelIcons)
             }
         }
     }
@@ -114,6 +119,8 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
         typist.reset()
         state = state.open(field, language ?: settings.keyLanguage, restarting).auto(typist.wantsCapital(field))
         minute = minuteNow()
+        lookForCopied()
+        if (!open) clipboard.addPrimaryClipChangedListener(copying)
         open = true
         registry.currentState = Lifecycle.State.RESUMED
     }
@@ -123,8 +130,13 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
         if (open) state = state.auto(typist.wantsCapital(state.field))
     }
 
+    private fun lookForCopied() {
+        state = state.copy(copied = clipboard.hasPrimaryClip())
+    }
+
     override fun onFinishInputView(finishingInput: Boolean) {
         open = false
+        clipboard.removePrimaryClipChangedListener(copying)
         super.onFinishInputView(finishingInput)
     }
 
@@ -136,6 +148,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
 
     override fun onDestroy() {
         registry.currentState = Lifecycle.State.DESTROYED
+        clipboard.removePrimaryClipChangedListener(copying)
         synth.release()
         super.onDestroy()
     }
@@ -163,6 +176,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
         when (press) {
             Press.Shift -> state = state.tapShift(now)
             is Press.Turn -> state = state.turnTo(press.page)
+            is Press.Sheet -> state = state.turnTo(press)
             Press.Language -> {
                 state = state.nextLanguage()
                 // A field that wants Latin letters says nothing about the next one.
@@ -172,8 +186,9 @@ class KeyboardService : InputMethodService(), LifecycleOwner, SavedStateRegistry
             Press.Space -> typist.space(field, now)
             Press.Delete -> typist.delete(field)
             Press.Enter -> typist.enter(field)
+            Press.Paste -> typist.paste()
         }
-        if (press is Press.Type || press == Press.Space || press == Press.Delete || press == Press.Enter) {
+        if (press is Press.Type || press == Press.Space || press == Press.Delete || press == Press.Enter || press == Press.Paste) {
             state = state.typed().auto(typist.wantsCapital(field))
         }
         return true
