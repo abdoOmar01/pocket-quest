@@ -21,7 +21,7 @@ class SpritesTest {
     }
 
     @Test fun `spells are on the grid of the app icons`() {
-        for (spell in listOf(Sprites.light, Sprites.lightOn, Sprites.alarm, Sprites.camera, Sprites.orb, Sprites.phone)) {
+        for (spell in listOf(Sprites.light, Sprites.lightOn, Sprites.alarm, Sprites.camera, Sprites.orb, Sprites.phone, Sprites.handset)) {
             assertEquals(20 to 20, spell.width to spell.height)
         }
     }

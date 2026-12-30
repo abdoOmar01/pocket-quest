@@ -147,15 +147,22 @@ object Sprites {
         "...kGGGggrrgooook", "...kggggggggooook", "....kkkkkkkkkkkk",
     )
 
+    private val green = mapOf(
+        'a' to 0xFF40C060, 'b' to 0xFFA0F0A8, 'c' to 0xFF1F7A3C, 'w' to 0xFFF8F0D0, 'g' to 0xFFF8D030, 'q' to 0xFF7880A0,
+    )
+
+    /** The telephone without its [handset], which lies on it but can jump off. */
     val phone = sprite(
-        20, 20,
-        mapOf(
-            'a' to 0xFF40C060, 'b' to 0xFFA0F0A8, 'c' to 0xFF1F7A3C, 'w' to 0xFFF8F0D0, 'g' to 0xFFF8D030, 'q' to 0xFF7880A0,
-        ),
-        "", "...kkkkkkkkkkkkkk", "..kbbbbbbbbbbbbbbk", ".kbbbaaaaaaaaaabbak", "kaaaaaaaaaaaaaaaaack", "kaaaaakkkkkkkkaaaack",
-        "kaaaaakkkkkkkkaaaack", "kccccckbbbbbbkccccck", ".kkkkkkaaaaaakkkkkk", "....kbbaakkaaack", "....kaakwqwwkack",
+        20, 20, green,
+        "", "", "", "", "", "",
+        "......kkkkkkkk", "......kbbbbbbk", "......kaaaaaak", "....kbbaakkaaack", "....kaakwqwwkack",
         "...kbaawwwwqwaack", "...kaakqwggwwkack", "...kaakwwggwqkack", "..kbaaawqwwwwaaack", "..kaaaakwwqwkaaack",
         "..kaaaaaakkaaaaack", "..kcccccccccccccck", "...kkkkkkkkkkkkkk", "",
+    )
+    val handset = sprite(
+        20, 20, green,
+        "", "...kkkkkkkkkkkkkk", "..kbbbbbbbbbbbbbbk", ".kbbbaaaaaaaaaabbak", "kaaaaaaaaaaaaaaaaack", "kaaaaakkkkkkkkaaaack",
+        "kaaaaak......kaaaack", "kccccck......kccccck", ".kkkkkk......kkkkkk",
     )
 
     // ---- Small things ----

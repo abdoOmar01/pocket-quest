@@ -12,8 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.pocketquest.launcher.model.Casting
 import com.pocketquest.launcher.model.Spell
@@ -64,6 +66,37 @@ class SpellEffectsTest : ScreenCase() {
         }
         // No two alike at any moment.
         for (next in 0 until SPELL_STEPS - 1) assertEquals(casts.size, changed.map { it[next] }.toSet().size)
+    }
+
+    /** On a phone set to Arabic the picture is at the right, and its effect has to start there. */
+    @Test fun effectsStartAtThePictureOnAMirroredScreenToo() {
+        var step by mutableStateOf<Int?>(null)
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                Column(Modifier.background(Retro.MountainNear).fillMaxWidth().padding(8.dp), Arrangement.spacedBy(8.dp)) {
+                    for (spell in Spell.entries) SpellRow(spell, torchOn = false, step, on = true) {}
+                }
+            }
+        }
+        val width = rule.activity.window.decorView.width
+        for (way in LayoutDirection.entries) {
+            direction = way
+            step = null
+            val rest = picture()
+            for (next in 0 until SPELL_STEPS) {
+                step = next
+                val now = picture()
+                if (way == LayoutDirection.Rtl) snap("91-spells-mirrored-$next")
+                if (next > 1) continue
+                for (spell in Spell.entries) {
+                    val (top, bottom) = rowsOf(spell.title).single()
+                    val far = (top * width until bottom * width).filter { now[it] != rest[it] }.map { if (way == LayoutDirection.Ltr) it % width else width - 1 - it % width }
+                    assertTrue("$spell $way ${far.min()}", far.min() < width / 5)
+                    assertTrue("$spell $way ${far.max()}", far.max() < width * 3 / 5)
+                }
+            }
+        }
     }
 
     /** Top and bottom of each row of the spell [name]. */
