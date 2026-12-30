@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -50,9 +51,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketquest.launcher.model.AppEntry
@@ -94,6 +98,7 @@ import com.pocketquest.launcher.ui.components.retroClick
 import com.pocketquest.launcher.ui.components.retroWindow
 import com.pocketquest.launcher.ui.menus.ActionWindow
 import com.pocketquest.launcher.ui.menus.MenuWindow
+import com.pocketquest.launcher.ui.theme.Arabic
 import com.pocketquest.launcher.ui.theme.Retro
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -581,20 +586,32 @@ private fun LettersWindow(gold: Int?, palette: WindowPalette, onTap: () -> Unit)
     }
 }
 
+/** The Hijri date keeps its year down to this part of its size. */
+private const val SMALLEST_WITH_YEAR = 0.8f
+
+/** A line of text that takes [edge] less room above and below it, where its letters don't reach. */
+private fun Modifier.lessHigh(edge: TextUnit) = layout { text, room ->
+    val placeable = text.measure(room.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val less = edge.roundToPx()
+    layout(placeable.width, (placeable.height - 2 * less).coerceAtLeast(0)) { placeable.place(0, -less) }
+}
+
 @Composable
-private fun TimeWindow(settings: Settings, modifier: Modifier, onTap: () -> Unit) {
+internal fun TimeWindow(settings: Settings, modifier: Modifier, at: Date? = null, onTap: () -> Unit) {
     val context = LocalContext.current
     val still = LocalStillFrame.current
-    val now by produceState(Date()) {
+    val ticking by produceState(Date()) {
         while (!still) {
             delay(1000)
             value = Date()
         }
     }
+    val now = at ?: ticking
     val is24 = DateFormat.is24HourFormat(context)
     val clock = SimpleDateFormat(if (is24) "HH:mm" else "h:mm", Locale.getDefault()).format(now)
     val date = SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(now).uppercase()
-    val hijri = if (settings.hijri) Hijri.format(now.toInstant().atZone(ZoneId.systemDefault()).toLocalDate(), settings.hijriOffset) else null
+    val today = now.toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+    val hijri = if (settings.hijri) Hijri.format(today, settings.hijriOffset) else null
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -605,7 +622,10 @@ private fun TimeWindow(settings: Settings, modifier: Modifier, onTap: () -> Unit
         // A second date fills the window: on short screens and with large text the label makes room for it.
         val roomForLabel = hijri == null || maxHeight >= with(LocalDensity.current) { 74.sp.toDp() } + 6.dp
         // Standing up, the window's height is given: two dates spread over all of it.
-        val spread = hijri != null && roomForLabel && constraints.hasFixedHeight
+        val spread = hijri != null && constraints.hasFixedHeight
+        val room = constraints.maxWidth
+        // Without that room the lines close up too.
+        fun Modifier.close(edge: TextUnit) = if (roomForLabel) this else lessHigh(edge)
         Column(
             if (spread) Modifier.fillMaxHeight() else Modifier,
             verticalArrangement = if (spread) Arrangement.SpaceBetween else Arrangement.spacedBy(if (hijri == null) 4.dp else 2.dp),
@@ -613,11 +633,17 @@ private fun TimeWindow(settings: Settings, modifier: Modifier, onTap: () -> Unit
             if (roomForLabel) Txt("TIME", Retro.label(9.sp, Retro.Gold))
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Measured last, so it shrinks before AM or PM is cut off.
-                Txt(clock, Retro.label(16.sp), Modifier.weight(1f, fill = false), maxLines = 1, shrinkToFit = true)
-                if (!is24) Txt(SimpleDateFormat("a", Locale.getDefault()).format(now), Retro.body(18.sp, Retro.Mist), maxLines = 1)
+                Txt(clock, Retro.label(16.sp), Modifier.weight(1f, fill = false).close(2.sp), maxLines = 1, shrinkToFit = true)
+                if (!is24) Txt(SimpleDateFormat("a", Locale.getDefault()).format(now), Retro.body(18.sp, Retro.Mist), Modifier.close(2.sp), maxLines = 1)
             }
-            Txt(date, Retro.body(19.sp, Retro.Mist), maxLines = 1)
-            if (hijri != null) Txt(hijri, Retro.body(19.sp, Retro.Mist), maxLines = 1, shrinkToFit = true)
+            Txt(date, Retro.body(19.sp, Retro.Mist), Modifier.close(3.sp), maxLines = 1)
+            if (hijri != null) {
+                val style = Retro.body(19.sp, Retro.Mist)
+                val width = rememberTextMeasurer().measure(Arabic.inPixels(hijri, style), style, softWrap = false, maxLines = 1).size.width
+                // A long month leaves its year out rather than get too small to read. TalkBack still says it.
+                val shown = if (width * SMALLEST_WITH_YEAR <= room) hijri else Hijri.format(today, settings.hijriOffset, year = false) ?: hijri
+                Txt(shown, style, Modifier.close(1.5.sp).semantics { contentDescription = hijri }, maxLines = 1, shrinkToFit = true)
+            }
         }
     }
 }

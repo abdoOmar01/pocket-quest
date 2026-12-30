@@ -6,6 +6,13 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -14,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -50,6 +58,8 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.Insets
@@ -85,9 +95,13 @@ import com.pocketquest.launcher.ui.components.LocalStillFrame
 import com.pocketquest.launcher.ui.components.SkyBackground
 import com.pocketquest.launcher.ui.components.Txt
 import com.pocketquest.launcher.ui.home.HomeScreen
+import com.pocketquest.launcher.ui.home.TimeWindow
+import com.pocketquest.launcher.ui.theme.Arabic
 import com.pocketquest.launcher.ui.theme.Retro
 import java.io.File
 import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -249,7 +263,7 @@ class ScreensTest {
 
     /** The date shows, and the window's [label] only gives way where it must. */
     private fun assertHijri(label: Boolean) {
-        rule.onNodeWithText(Hijri.format(LocalDate.now())!!, useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription(Hijri.format(LocalDate.now())!!, useUnmergedTree = true).assertIsDisplayed()
         rule.onAllNodesWithText("TIME", useUnmergedTree = true).assertCountEquals(if (label) 1 else 0)
     }
 
@@ -257,7 +271,7 @@ class ScreensTest {
 
     @Test fun hijriDateIsOffUntilTurnedOn() {
         show(base)
-        rule.onNodeWithText(Hijri.format(LocalDate.now())!!, useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithContentDescription(Hijri.format(LocalDate.now())!!, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun hijriDateOnShortScreenWithLargeText() {
@@ -268,13 +282,62 @@ class ScreensTest {
         snap("101-hijri-short-large-text")
     }
 
+    /** Arabic takes higher lines than the date above it. */
+    @Test fun hijriDateIsNeverCutOff() {
+        val full = Hijri.format(LocalDate.now())!!
+        val cut = mutableListOf<String>()
+        var scale by mutableStateOf(1f)
+        var size by mutableStateOf(DpSize(360.dp, 640.dp))
+        rule.setContent {
+            CompositionLocalProvider(LocalIconLoader provides FakeIcons(), LocalStillFrame provides true, LocalSkyMinute provides 0, LocalMoon provides MoonPhase(0.0), LocalDensity provides Density(1.5f, scale)) {
+                Box(Modifier.requiredSize(size)) { HomeScreen(withHijri, {}) }
+            }
+        }
+        for (height in listOf(640, 700, 760, 779, 780, 800, 844)) for (font in listOf(1f, 1.15f, 1.3f)) {
+            size = DpSize(if (height < 800) 360.dp else 390.dp, height.dp)
+            scale = font
+            rule.waitForIdle()
+            val layouts = mutableListOf<TextLayoutResult>()
+            val date = rule.onNodeWithContentDescription(full, useUnmergedTree = true)
+            date.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val shown = date.fetchSemanticsNode()
+            val text = layouts.single()
+            // Its letters go 5 of the font's 19 rows below the line they stand on.
+            val end = shown.positionInRoot.y + text.getLineBaseline(0) + text.multiParagraph.height * 5 / 19
+            // What can be tapped is all that is inside the window's frame.
+            val frame = rule.onNode(clickLabelled("Open the clock")).fetchSemanticsNode().boundsInRoot.bottom
+            if (end > frame || text.isLineEllipsized(0)) cut += "$height at $font"
+        }
+        assertEquals(emptyList<String>(), cut)
+    }
+
     /** The longest date, in the TIME window's 104dp, at the largest text the home screen uses. */
     @Test fun longestHijriDateFits() {
         RuntimeEnvironment.setFontScale(1.3f)
-        rule.setContent { Txt("29 DHU HIJJA 1448", Retro.body(19.sp), Modifier.width(104.dp), maxLines = 1, shrinkToFit = true) }
+        rule.setContent { Txt("٢٨ جمادى الأولى", Retro.body(19.sp), Modifier.width(104.dp), maxLines = 1, shrinkToFit = true) }
         val layouts = mutableListOf<TextLayoutResult>()
-        rule.onNodeWithText("29 DHU HIJJA 1448").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        rule.onNodeWithText("٢٨ جمادى الأولى").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertFalse(layouts.single().isLineEllipsized(0))
+    }
+
+    @Test fun longHijriMonthsLeaveTheirYearOut() {
+        val today = LocalDate.now()
+        // Every month of the year, at its 20th.
+        val days = (0L until 400).map(today::plusDays).filter { Hijri.format(it)!!.startsWith("٢٠ ") }.take(12)
+        var day by mutableStateOf(today)
+        rule.setContent {
+            Box(Modifier.width(116.dp).height(100.dp)) { TimeWindow(withHijri.settings, Modifier.fillMaxHeight(), Date.from(day.atTime(16, 40).atZone(ZoneId.systemDefault()).toInstant())) {} }
+        }
+        val short = days.filter {
+            day = it
+            rule.waitForIdle()
+            val full = Hijri.format(it)!!
+            snap("104-hijri-${days.indexOf(it)}")
+            val shown = rule.onNodeWithContentDescription(full, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+            assertTrue(shown, shown == full || shown == Hijri.format(it, year = false))
+            shown != full
+        }.map { Hijri.format(it, year = false)!!.substringAfter(' ') }
+        assertEquals(setOf("ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "ذو القعدة", "ذو الحجة"), short.toSet())
     }
 
     @Test fun hijriDateLandscape() {
@@ -1513,5 +1576,18 @@ class ScreensTest {
         val chat = mail.first { it.key == "chat" }.copy(title = "محمد أحمد", text = text, preview = text)
         show(letters.copy(letters = listOf(chat) + mail.filter { it.key != "chat" }, letterCursor = "chat"))
         snap("145-arabic-letters")
+    }
+
+    /** Words to look at how the letters join in. */
+    @Test fun arabicWords() {
+        val words = listOf(
+            "محمد أحمد كمال سمك نمر", "تمام جميل مهم هم مع", "ماء مساء شيء جزء ء", "سؤال رئيس إلى أول آخر", "بحث يجب حجز بخير وجه",
+            "شعب مغلق سيف بقي هاتف", "صورة ضفضع قرص بعض", "ظهر حفظ خط نظام", "كتاب ملك مشكلة", "شهر بهجة وجهه فيه", "ثلج مثل حديث غاز ذئب", "لا بلا لأن الإسلام الآن",
+        )
+        rule.setContent {
+            Column(Modifier.background(Retro.Ink).padding(8.dp)) { for (line in words) Txt(line, Retro.label(14.sp), maxLines = 1) }
+        }
+        for (line in words) assertEquals(line, listOf(line.indices), Arabic.runs(line))
+        snap("146-arabic-words")
     }
 }
