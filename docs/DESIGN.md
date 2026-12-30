@@ -120,13 +120,13 @@ and inside the border, and a hard drop shadow offset 4px right and 6px down.
 - Both are bundled in the app (Phase 2); the mockup loads them from Google Fonts.
 - **Pocket Naskh** (our own, `tools/font/`): Arabic, in joined Naskh letters. 16 pixels to the em, so beside Press
   Start 2P (8 pixels) it is set at twice the size and the pixels match. Upright strokes are 2 pixels wide and level
-  ones 1, as in Press Start 2P. A line whose letters are mostly Arabic is read from the right.
+  ones 1, as in Press Start 2P. Letters stand on the line that joins them; only a middle ه goes through it. A line whose letters are mostly Arabic is read from the right.
 
 ## Home screen (portrait, 390×844 reference)
 
 1. **Party** (top-left): 4 favorite apps (EQUIP > PARTY SIZE: 6 or 8). Each has a pixel icon portrait, a name, `LV n` and a level-progress bar, and a gold badge with its unread count. Six use short rows; eight (and six on its side) use two columns of tiles.
 2. **Commands** (top-right): ITEMS · MAGIC · EQUIP · STATUS · CONFIG · PORTAL.
-3. **LETTERS**: unread notification count beside an envelope; tap for the menu of that name. **TIME**: clock and date, and the Hijri date (`model/Hijri.kt`) when EQUIP > HIJRI DATE is on, for which the label gives way on short screens; tap to open the clock app.
+3. **LETTERS**: unread notification count beside an envelope; tap for the menu of that name. **TIME**: clock and date, and the Hijri date (`model/Hijri.kt`, in Arabic words and digits) when EQUIP > HIJRI DATE is on, for which the label gives way on short screens. It leaves its year out where that would take it under 80% of its size, as in the six months with long names. Without room for the label the lines close up; tap to open the clock app.
 4. **HUD**: HP = battery % (tap for the battery page), XP = steps today toward a goal (CONFIG > STEP GOAL).
 5. **Next quest**: next calendar event; tap to open the calendar.
 6. **Swipe-up hint** for ITEMS, over the sky (night, dawn, day or dusk; see Palette) and pixel mountains.
@@ -152,7 +152,7 @@ Command menus open as one large window over the top half; the dialogue box stays
 ## Interaction
 
 - Tap moves the cursor (blip). Tapping the selected app launches it (boot jingle + wipe to a "NOW LOADING" screen). CONFIG can switch to single-tap launch.
-- ITEMS: search ("FIND ITEM": name starts first, then later words, then initials, then anywhere; the keyboard's Go key uses the top match; an X in the box clears it and keeps the keyboard); select an app, then USE / EQUIP (join party, replacing the selected slot when full) / HIDE or SHOW / INFO (Android app details) / DROP (uninstall request). A `HID n` button lists hidden apps, dimmed.
+- ITEMS: search ("FIND ITEM": name starts first, then later words, then initials, then anywhere; Arabic without its ال counts as a start, and ى/ي, ة/ه and both kinds of digits as the same; the keyboard's Go key uses the top match; an X in the box clears it and keeps the keyboard); select an app, then USE / EQUIP (join party, replacing the selected slot when full) / HIDE or SHOW / INFO (Android app details) / DROP (uninstall request). A `HID n` button lists hidden apps, dimmed.
 - POUCHES: a row above the ITEMS list (beside the title when on its side): ALL, each pouch, + NEW, and EDIT for the open one. The row steps aside while searching.
 - **Buttons in line** (`ui/components/Rows.kt`): the rows of ITEMS stand on one grid of five equal columns with 4dp between them, all 44dp
   high, so + NEW and EDIT are right above INFO and DROP. The pouches share the columns left of them, or scroll, with a small gold arrow where there
@@ -256,7 +256,10 @@ over it, so copying, TalkBack and the cursor work as ever. The phone's own shows
 | ALARM | the clock shakes, arcs ring off its bells and on both sides |
 | SNAP | the shutter shuts, a white flash along the row, then corner marks close in |
 | SCRY | three rings ripple out, five motes circle the ball |
-| SUMMON | the telephone hops, waves travel to the end of the row |
+| SUMMON | the handset jumps off at both rings, with arcs off its ends; the call runs along the row as a wave with a fading tail and bursts into sparks at the end |
+
+What travels goes on in each step where the last one ended; with gaps between them, shapes seem to blink in place.
+On a phone that reads from the right the row is mirrored, and its effect too.
 
 With less motion there is no effect and no wait.
 

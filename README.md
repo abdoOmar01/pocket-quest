@@ -84,7 +84,7 @@ It works on its side too:
   three layers of land drift past, the near ones fastest. Look closely for gulls, fireflies, street lamps and
   a falling star. Turn on the weather and your real
   clouds, rain, snow, fog and storms roll in.
-- **A Hijri date**, if you want one, under the ordinary date.
+- **A Hijri date** in Arabic, if you want one, under the ordinary date.
 - **Arabic in pixels**: Arabic names and messages have a pixel font of their own, drawn for this app.
 - **Spells with character**: each has an effect and a sound of its own.
 - **Chiptune sounds**, generated in code. They can be turned off.
@@ -100,7 +100,7 @@ It works on its side too:
   REMOVE / HIDE / INFO / DROP; a tap beside that window closes it.
 - **ITEMS**: every app, with search and an A–Z strip (tap a letter or drag along it). Search
   puts names that start with what you typed first and also matches initials ("gm" finds Google
-  Maps); the keyboard's Go key opens the top match, and the X clears the search. Pick an app, then USE, EQUIP (join the
+  Maps), and Arabic names are found without their ال, hamzas or dots on ة; the keyboard's Go key opens the top match, and the X clears the search. Pick an app, then USE, EQUIP (join the
   party), HIDE (keep it out of ITEMS; it stays installed), INFO (Android's app info) or DROP
   (Android's uninstall prompt). **HID n** shows hidden apps, where SHOW brings one back. Swipe
   up on the home screen to open it; the keyboard comes up ready (CONFIG > ITEMS OPENS >
@@ -128,7 +128,7 @@ It works on its side too:
 - **STATUS**: HP, XP, LETTERS and an adventure log of the last apps you opened.
 - **CONFIG** is how it behaves: one or two taps to open, what a swipe down opens, double tap to
   lock, how ITEMS opens, sound, haptics, motion, turn with the phone, step goal, home app and version.
-- **HIJRI DATE** (EQUIP, off at first): today in Android's Umm al-Qura calendar, in the TIME window. **HIJRI DAY**
+- **HIJRI DATE** (EQUIP, off at first): today in Android's Umm al-Qura calendar, in Arabic, in the TIME window (the long months leave the year out there). **HIJRI DAY**
   moves it up to two days either way, for places where the month starts by sighting the moon.
 - **PORTAL**: a full-color screen for other apps' widgets, on your wallpaper. **Add widget** lists
   them by app; Android asks once whether Pocket Quest may show them. Hold a widget to resize,
