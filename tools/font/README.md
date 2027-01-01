@@ -11,4 +11,6 @@ Add `--sheet glyphs.png` (needs Pillow) for a picture of every glyph.
 
 - `naskh.txt` has the bare shapes: a letter's lone, end (`fina`), start (`init`) and middle (`medi`) form.
 - `build.py` adds the dots and the hamza, and tells the font which form to use where.
+- `ScreensTest.arabicWords` renders words that show how the letters join, to `app/build/screenshots/146-arabic-words.png`.
+  Look at it after a change: a glyph can look right alone and wrong in a word.
 - After adding a letter, add it to `DRAWN` in `ui/theme/Arabic.kt` too. `ArabicTest` checks that the two agree.

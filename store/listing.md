@@ -43,7 +43,7 @@ A KEYBOARD TOO
 YOUR LOOK
 • Six window colors, a CRT filter, pixel or original icons
 • A party of 4, 6 or 8
-• Arabic names and messages in a pixel font of their own, and a Hijri date if you want one
+• Arabic names and messages in a pixel font of their own, and a Hijri date in Arabic if you want one
 • Spells with an effect and a sound of their own
 • Chiptune sounds that you can turn off
 

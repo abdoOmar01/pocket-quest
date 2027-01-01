@@ -1,6 +1,7 @@
 package com.pocketquest.launcher.ui
 
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.text.PositionedGlyphs
 import android.graphics.text.TextRunShaper
@@ -48,6 +49,14 @@ class ArabicTest {
             if (c in apart) continue
             val shapes = setOf(alone, glyphs("ب$c").first(), glyphs("${c}ب").last(), glyphs("ب${c}ب")[1])
             assertEquals("$c", 4, shapes.size)
+        }
+    }
+
+    @Test fun `in the middle of a word these stand on the line that joins them`() {
+        for (c in "تثحخسشصضطظعغفقكلمنئ") {
+            val g = shape("ب${c}ب")
+            val bounds = RectF().also { g.getFont(1).getGlyphBounds(g.getGlyphId(1), paint, it) }
+            assertEquals("$c", 0f, bounds.bottom, 0.01f)
         }
     }
 

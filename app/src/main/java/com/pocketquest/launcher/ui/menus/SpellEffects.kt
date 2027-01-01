@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketquest.launcher.model.Casting
@@ -114,10 +115,17 @@ internal fun SpellRow(spell: Spell, torchOn: Boolean, step: Int?, on: Boolean, o
                 .background(tile, RoundedCornerShape(3.dp))
                 .border(2.dp, lerp(tile, Color.White, 0.35f), RoundedCornerShape(3.dp))
                 .padding(2.dp)
-                .clipToBounds(),
+                // Only the handset may jump out of its tile.
+                .then(if (spell == Spell.SUMMON) Modifier else Modifier.clipToBounds()),
         ) {
             val (x, y) = step?.let { sway(spell, it) } ?: (0 to 0)
-            SpriteImage(spellSprite(spell, lit), Modifier.offset { IntOffset(x * 2.dp.roundToPx(), y * 2.dp.roundToPx()) }.size(TILE - 4.dp))
+            val swayed = Modifier.offset { IntOffset(x * 2.dp.roundToPx(), y * 2.dp.roundToPx()) }.size(TILE - 4.dp)
+            if (spell == Spell.SUMMON) {
+                SpriteImage(Sprites.phone, Modifier.size(TILE - 4.dp))
+                SpriteImage(Sprites.handset, swayed)
+            } else {
+                SpriteImage(spellSprite(spell, lit), swayed)
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(spell.title, Retro.label(11.sp, Retro.Gold))
@@ -135,17 +143,24 @@ private val TILE = 44.dp
 /** Half a tile, in blocks. */
 private const val HALF = 11
 
-/** How far the picture itself is moved, in blocks: the clock shakes and the handset hops. */
+/** How far the picture itself is moved, in blocks: the clock shakes, and the handset jumps off its telephone at each ring. */
 private fun sway(spell: Spell, step: Int): Pair<Int, Int> = when (spell) {
     Spell.ALARM -> listOf(-1, 1, -1, 1, -1, 1, -1, 0)[step] to listOf(0, -1, 0, -1, 0, 0, 0, 0)[step]
-    Spell.SUMMON -> listOf(0, 1, -1, 0, 0, 1, -1, 0)[step] to listOf(-1, -3, -2, 0, -1, -2, -1, 0)[step]
+    Spell.SUMMON -> listOf(-1, 1, -1, 0, 1, -1, 1, 0)[step] to listOf(-2, -3, -3, 0, -2, -3, -3, -1)[step]
     else -> 0 to 0
 }
 
-/** Draws in blocks of 2dp, a sprite's pixels, counted from the middle of the tile. */
-private class Blocks(private val scope: DrawScope, private val left: Float, private val top: Float, private val px: Float) {
-    fun box(x: Int, y: Int, width: Int, height: Int, color: Color) =
-        scope.drawRect(color, Offset(left + x * px, top + y * px), Size(width * px, height * px))
+/** Draws in blocks of 2dp, a sprite's pixels, counted from the middle of the tile towards the [end] of the row. */
+private class Blocks(private val scope: DrawScope, private val middle: Float, private val top: Float, private val px: Float) {
+    val end = ((scope.size.width - middle) / px).toInt()
+
+    /** On a phone that reads from the right, the tile is at the right too. */
+    private val mirrored = scope.layoutDirection == LayoutDirection.Rtl
+
+    fun box(x: Int, y: Int, width: Int, height: Int, color: Color) {
+        val left = if (mirrored) scope.size.width - middle - (x + width) * px else middle + x * px
+        scope.drawRect(color, Offset(left, top + y * px), Size(width * px, height * px))
+    }
 
     fun dot(x: Int, y: Int, color: Color) = box(x, y, 1, 1, color)
 
@@ -165,6 +180,12 @@ private fun DrawScope.blocks(middle: Dp, draw: Blocks.() -> Unit) =
 
 private val GLOW = Color(0xFFFFF8D0)
 private val AMBER = Color(0xFFB08A18)
+
+/** SUMMON's call: its head, and what it leaves behind. */
+private val CALL = listOf(Color(0xFFA0F0A8), Retro.Green, Color(0xFF1F7A3C))
+
+/** It is at the end of the row after this many steps. */
+private const val CALL_STEPS = 6
 
 private fun Blocks.alongRow(spell: Spell, step: Int, on: Boolean) = when (spell) {
     Spell.LIGHT -> {
@@ -193,10 +214,19 @@ private fun Blocks.alongRow(spell: Spell, step: Int, on: Boolean) = when (spell)
         val age = step - ring * 2
         if (age >= 0) arc(0, 0, 12 + age * 7, 0, 360, listOf(Color(0xFFD8A8F8), Color(0xFFA868E8), Color(0xFF7840C0))[(age / 2).coerceAtMost(2)])
     }
-    Spell.SUMMON -> for (wave in 0..2) {
-        // Waves that travel to the end of the row.
-        val age = step - wave * 2
-        if (age >= 0) arc(4 + age * 14, 0, 12, -50, 50, listOf(Color(0xFFA0F0A8), Retro.Green, Color(0xFF1F7A3C))[(age / 2).coerceAtMost(2)])
+    Spell.SUMMON -> {
+        // The call runs along the row as a wave. Each step goes on where the last one ended, which stays behind as its tail.
+        val far = end - 12
+        fun reached(step: Int) = HALF + 1 + (far - HALF - 1) * step.coerceIn(0, CALL_STEPS) / CALL_STEPS
+        for (age in 2 downTo 0) for (x in reached(step - age) until reached(step - age + 1)) {
+            box(x, (sin((x - HALF) / 5.0) * 4).roundToInt() - 1, 1, if (age == 2) 1 else 2, CALL[age])
+        }
+        // Where it arrives, sparks fly.
+        val spark = step - CALL_STEPS
+        for (ray in 0 until if (spark >= 0) 8 else 0) {
+            val a = ray * PI / 4
+            for (r in spark * 3 + 2..spark * 4 + 4) dot(far + (cos(a) * r).roundToInt(), (sin(a) * r).roundToInt(), if (spark == 0) GLOW else CALL[spark])
+        }
     }
     Spell.ALARM -> {
         // Outside the tile the ringing goes on, on both sides.
@@ -252,5 +282,12 @@ private fun Blocks.overTile(spell: Spell, step: Int, on: Boolean) = when (spell)
             dot((cos(a) * 9).roundToInt(), (sin(a) * 9).roundToInt() - 1, listOf(Retro.White, Color(0xFFD8A8F8), Color(0xFFA868E8))[tail])
         }
     }
-    Spell.SUMMON -> Unit
+    Spell.SUMMON -> if (step != 3 && step != 7) {
+        // Ringing off both ends of the handset, while it is up.
+        val far = step % 2 * 2
+        arc(-7, -7, 6 + far, 145, 215, CALL[0])
+        arc(6, -7, 6 + far, -35, 35, CALL[0])
+    } else {
+        Unit
+    }
 }

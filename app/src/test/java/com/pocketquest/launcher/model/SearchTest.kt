@@ -28,6 +28,21 @@ class SearchTest {
         assertEquals(listOf("WhatsApp"), find("whats app", "WhatsApp"))
     }
 
+    @Test fun `Arabic is found the way it is typed`() {
+        assertEquals(listOf("القرآن الكريم"), find("القران", "القرآن الكريم", "الصور"))
+        assertEquals(listOf("مكتبة"), find("مكتبه", "مكتبة", "خرائط"))
+        assertEquals(listOf("مصحفي"), find("مصحفى", "مصحفي", "خرائط"))
+        assertEquals(listOf("ســلام"), find("سلام", "ســلام"))
+        assertEquals(listOf("قناة ٢٤"), find("24", "قناة ٢٤", "قناة ٥"))
+        assertEquals(listOf("Radio 9"), find("٩", "Radio 9"))
+    }
+
+    @Test fun `a name is found without its article`() {
+        assertEquals(listOf("القرآن الكريم", "تعلم القرآن", "استقرآن"), find("قرآن", "استقرآن", "تعلم القرآن", "القرآن الكريم"))
+        // Not every word that begins with these letters has one.
+        assertEquals(listOf("ال"), find("ال", "ال", "خرائط"))
+    }
+
     @Test fun `no match means an empty list`() {
         assertEquals(emptyList<String>(), find("zz", "Maps", "Mail"))
     }
